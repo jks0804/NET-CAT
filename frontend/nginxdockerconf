@@ -1,0 +1,33 @@
+server {
+    # Change this port if your Nginx container listens on something else natively
+    listen 80; 
+    
+    # Change this to your actual domain, local IP, or Unraid hostname
+    server_name netcat.local 192.168.1.100; 
+
+    # --- 1. FRONTEND: Serve the Offline-First UI ---
+    # NOTE: You must ensure this path matches where the frontend folder is mapped INSIDE your Nginx container.
+    # For example, if using linuxserver/swag, it might be /config/www/netcat/frontend
+    root /path/to/your/nginx/mapped/frontend;
+    index landing.html index.html;
+
+    location / {
+        # This allows the PWA and Service Worker to load correctly even if the exact URL isn't typed
+        try_files $uri $uri/ /landing.html;
+    }
+
+    # --- 2. BACKEND: Proxy API traffic to the Python container ---
+    location /api/ {
+        # 'netcat-backend' resolves to the container name because both are on the 'docnet' network
+        proxy_pass http://netcat-backend:5000/api/;
+        
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        
+        # Disable buffering for faster ping responses
+        proxy_buffering off;
+        proxy_read_timeout 60s;
+    }
+}

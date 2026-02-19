@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Net-CAT Index</title>
+
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1f2937">
+
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Net-CAT">
+    <link rel="apple-touch-icon" href="icon-192.png">
+
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <script src="https://unpkg.com/feather-icons"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+
+        .drag-handle {
+            cursor: move;
+            touch-action: none;
+        }
+
+        .dragging {
+            opacity: 0.5;
+            background-color: #374151 !important;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #1f2937;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #4b5563;
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #6b7280;
+        }
+
+        .modal-backdrop {
+            transition: opacity 0.2s ease-in-out;
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .modal-backdrop.open {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-panel {
+            transition: transform 0.2s ease-in-out, opacity 0.2s ease-in-out;
+            transform: scale(0.95);
+            opacity: 0;
+        }
+
+        .modal-backdrop.open .modal-panel {
+            transform: scale(1);
+            opacity: 1;
+        }
+
+        #toast-container {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            z-index: 100;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast {
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        th:hover .sort-icon {
+            opacity: 1;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            background-color: #4b5563;
+        }
+
+        .status-dot.online {
+            background-color: #10b981;
+            box-shadow: 0 0 5px #10b981;
+        }
+
+        .status-dot.offline {
+            background-color: #ef4444;
+        }
+
+        .status-dot.loading {
+            animation: pulse 1s infinite;
+            background-color: #f59e0b;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 0.5;
+            }
+
+            50% {
+                opacity: 1;
+            }
+
+            100% {
+                opacity: 0.5;
+            }
+        }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+
+<body class="bg-gray-900 text-gray-200 antialiased h-screen flex flex-col overflow-hidden">
+
+    <div id="app" class="flex flex-col h-full max-w-8xl mx-auto w-full p-4 md:p-6 space-y-4">
+        <header
+            class="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 bg-gray-800 p-4 rounded-lg shadow-lg shrink-0">
+            <div>
+                <h1 class="text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+                    NET-CAT Index
+                    <span id="db-indicator" class="text-xs font-normal px-2 py-0.5 rounded bg-gray-700 text-gray-400"
+                        title="Connection Status">Checking...</span>
+                </h1>
+                <p class="text-xs text-gray-400 mt-1" id="status-bar">Loading...</p>
+            </div>
+
+            <div class="flex flex-wrap gap-2 w-full md:w-auto">
+                <div class="relative grow md:grow-0">
+                    <span class="absolute inset-y-0 left-0 flex items-center pl-3 text-gray-400"><i
+                            data-feather="search" class="w-4 h-4"></i></span>
+                    <input type="text" id="search-input"
+                        class="w-full md:w-64 bg-gray-700 text-white text-sm rounded-md py-2 pl-9 pr-4 focus:outline-none focus:ring-2 focus:ring-blue-500 border border-gray-600"
+                        placeholder="Search devices...">
+                </div>
+                <button type="button" id="btn-add"
+                    class="bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium py-2 px-4 rounded-md flex items-center gap-2 transition-colors"><i
+                        data-feather="plus" class="w-4 h-4"></i> Add</button>
+                <div class="flex rounded-md shadow-sm" role="group">
+                    <button type="button" id="btn-import"
+                        class="bg-gray-700 hover:bg-gray-600 text-white text-sm font-medium py-2 px-4 rounded-l-md border-r border-gray-600 flex items-center gap-2 transition-colors"><i
+                            data-feather="upload" class="w-4 h-4"></i> Import</button>
+                    <button type="button" id="btn-export"
+                        class="bg-gray-700 hover:bg-gray-600 text-white text-sm font-medium py-2 px-4 rounded-r-md flex items-center gap-2 transition-colors"><i
+                            data-feather="download" class="w-4 h-4"></i> Export</button>
+                </div>
+                <input type="file" id="file-input" class="hidden" accept=".json">
+            </div>
+        </header>
+
+        <div class="flex-1 bg-gray-800 rounded-lg shadow-lg overflow-hidden flex flex-col relative">
+            <div class="overflow-auto flex-1" id="table-scroll-area">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-gray-750 text-xs uppercase text-gray-400 sticky top-0 bg-gray-800 z-10 shadow-sm">
+                        <tr>
+                            <th class="p-3 w-12 text-center font-semibold"></th>
+                            <th class="p-3 cursor-pointer hover:bg-gray-700 transition-colors group" data-sort="label">
+                                HOSTNAME</th>
+                            <th class="p-3 cursor-pointer hover:bg-gray-700 transition-colors group" data-sort="mac">MAC
+                            </th>
+                            <th class="p-3 cursor-pointer hover:bg-gray-700 transition-colors group"
+                                data-sort="colocation">Colo</th>
+                            <th class="p-3 cursor-pointer hover:bg-gray-700 transition-colors group" data-sort="tsIp">
+                                Tailscale IP</th>
+                            <th class="p-3 cursor-pointer hover:bg-gray-700 transition-colors group" data-sort="stdIp">
+                                Standard IP</th>
+                            <th class="p-3 cursor-pointer hover:bg-gray-700 transition-colors group" data-sort="type">
+                                Type</th>
+                            <th class="p-3 w-32 text-center">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="device-list" class="text-sm divide-y divide-gray-700 text-gray-300"></tbody>
+                </table>
+            </div>
+            <div id="empty-state"
+                class="hidden absolute inset-0 flex flex-col items-center justify-center text-gray-500 pointer-events-none">
+                <i data-feather="server" class="w-16 h-16 mb-4 opacity-20"></i>
+                <p class="text-lg font-medium">No devices found</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="modal-backdrop"
+        class="modal-backdrop fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div
+            class="modal-panel bg-gray-800 w-full max-w-lg rounded-xl shadow-2xl border border-gray-700 flex flex-col max-h-[90vh]">
+            <div class="p-5 border-b border-gray-700 flex justify-between items-center">
+                <h2 id="modal-title" class="text-xl font-bold text-white">Device Details</h2>
+                <button type="button" id="modal-close" class="text-gray-400 hover:text-white"><i data-feather="x"
+                        class="w-5 h-5"></i></button>
+            </div>
+            <form id="device-form" class="flex-1 overflow-y-auto p-6 space-y-5">
+                <input type="hidden" id="inp-id">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div><label class="block text-xs font-medium text-gray-400 mb-1">Hostname *</label><input
+                            type="text" id="inp-label"
+                            class="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white uppercase"
+                            required></div>
+                    <div><label class="block text-xs font-medium text-gray-400 mb-1">MAC Address</label><input
+                            type="text" id="inp-mac"
+                            class="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white uppercase font-mono"
+                            placeholder="00:00:00:00:00:00"></div>
+                </div>
+                <div><label class="block text-xs font-medium text-gray-400 mb-1">Reference</label><input type="text"
+                        id="inp-ref" class="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white"
+                        placeholder="URL or note..."></div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 bg-gray-750 p-3 rounded-lg border border-gray-700/50">
+                    <div><label class="block text-xs font-medium text-gray-400 mb-1">Colocation *</label><select
+                            id="inp-colo" class="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white"
+                            required></select></div>
+                    <div><label class="block text-xs font-medium text-gray-400 mb-1">Device Type *</label><select
+                            id="inp-type" class="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white"
+                            required></select></div>
+                </div>
+                <div class="space-y-4">
+                    <div><label class="block text-xs font-medium text-blue-400 mb-1">Tailscale IP *</label><input
+                            type="text" id="inp-tsIp"
+                            class="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white font-mono"
+                            required></div>
+                    <div><label class="block text-xs font-medium text-green-400 mb-1">Standard IP</label><input
+                            type="text" id="inp-stdIp"
+                            class="w-full bg-gray-900 border border-gray-600 rounded px-3 py-2 text-white font-mono">
+                    </div>
+                </div>
+            </form>
+            <div class="p-5 border-t border-gray-700 flex justify-end gap-3 bg-gray-850 rounded-b-xl">
+                <button type="button" id="btn-cancel"
+                    class="px-4 py-2 text-sm font-medium text-gray-300">Cancel</button>
+                <button type="button" id="btn-save"
+                    class="px-4 py-2 text-sm font-medium bg-blue-600 hover:bg-blue-500 text-white rounded">Save
+                    Device</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="confirm-modal"
+        class="modal-backdrop fixed inset-0 bg-black/80 backdrop-blur-sm z-[60] flex items-center justify-center p-4 hidden">
+        <div class="modal-panel bg-gray-800 w-full max-w-sm rounded-xl shadow-2xl border border-gray-700 p-6">
+            <h3 id="confirm-title" class="text-lg font-bold text-white mb-2">Confirm</h3>
+            <p id="confirm-msg" class="text-gray-300 text-sm mb-6"></p>
+            <div id="confirm-actions" class="flex justify-end gap-3"></div>
+        </div>
+    </div>
+
+    <div id="toast-container"></div>
+
+    <script>
+        // --- 1. CONFIGURATION ---
+        const CONFIG = {
+            storageKey: 'network_catalog',
+            apiBase: 'api', // UPDATED: Changed from '/api' to 'api' (relative path)
+            scheme: {
+                colocations: {
+                    'OPOLLO.ONE': 64,
+                    'PARAGREEN.TWO': 127,
+                    'ECHOFLEET.THREE': 111
+                },
+                types: {
+                    'Handhelds': 123,
+                    'Servers': 16,
+                    'Personal Devices': 8,
+                    'Services': 32,
+                    'PC\'s': 73,
+                    'Family Devices': 128,
+                    'IoT': 107
+                }
+            }
+        };
+
+        const Utils = {
+            uuid: () => '_' + Math.random().toString(36).substr(2, 9),
+            copyToClipboard: (text) => {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                document.body.appendChild(ta);
+                ta.select();
+                try { document.execCommand('copy'); } catch (err) { console.error(err); }
+                document.body.removeChild(ta);
+            },
+            dateString: () => new Date().toISOString().slice(0, 10).replace(/-/g, ""),
+            isUrl: (str) => /^https?:\/\//i.test(str)
+        };
+
+        class NetworkApp {
+            constructor() {
+                this.devices = [];
+                this.isOnline = false;
+                this.hasUnsyncedChanges = localStorage.getItem('unsynced_changes') === 'true';
+                this.dragSrc = null;
+                this.sortState = { key: null, dir: 'none' };
+
+                this.els = {
+                    app: document.getElementById('app'),
+                    tableBody: document.getElementById('device-list'),
+                    search: document.getElementById('search-input'),
+                    dbInd: document.getElementById('db-indicator'),
+                    statusBar: document.getElementById('status-bar'),
+                    modalBackdrop: document.getElementById('modal-backdrop'),
+                    modalTitle: document.getElementById('modal-title'),
+                    form: document.getElementById('device-form'),
+                    inputs: {
+                        id: document.getElementById('inp-id'),
+                        label: document.getElementById('inp-label'),
+                        ref: document.getElementById('inp-ref'),
+                        mac: document.getElementById('inp-mac'),
+                        colo: document.getElementById('inp-colo'),
+                        type: document.getElementById('inp-type'),
+                        tsIp: document.getElementById('inp-tsIp'),
+                        stdIp: document.getElementById('inp-stdIp')
+                    },
+                    btnAdd: document.getElementById('btn-add'),
+                    btnImport: document.getElementById('btn-import'),
+                    btnExport: document.getElementById('btn-export'),
+                    fileInput: document.getElementById('file-input'),
+                    btnSave: document.getElementById('btn-save'),
+                    btnCancel: document.getElementById('btn-cancel'),
+                    modalClose: document.getElementById('modal-close'),
+                    confirmModal: document.getElementById('confirm-modal'),
+                    confirmActions: document.getElementById('confirm-actions'),
+                    confirmTitle: document.getElementById('confirm-title'),
+                    confirmMsg: document.getElementById('confirm-msg')
+                };
+
+                this.init();
+            }
+
+            async init() {
+                this.populateSelects();
+                this.setupEventListeners();
+
+                const raw = localStorage.getItem(CONFIG.storageKey);
+                if (raw) this.devices = JSON.parse(raw);
+                this.render();
+
+                await this.syncData();
+                feather.replace();
+
+                setInterval(() => this.runPingChecks(), 60000);
+                setInterval(() => this.watchdog(), 10000);
+            }
+
+            async watchdog() {
+                if (!this.isOnline || this.hasUnsyncedChanges) {
+                    await this.syncData();
+                }
+            }
+
+            async checkConnection() {
+                try {
+                    const res = await fetch(`${CONFIG.apiBase}/devices`, { method: 'HEAD', cache: 'no-store' });
+                    return res.ok;
+                } catch (e) {
+                    return false;
+                }
+            }
+
+            async syncData() {
+                this.els.statusBar.textContent = "Checking connection...";
+                const online = await this.checkConnection();
+
+                if (online) {
+                    if (this.hasUnsyncedChanges) {
+                        this.els.statusBar.textContent = "Pushing offline edits...";
+                        const pushSuccess = await this.pushSync(true);
+                        if (!pushSuccess) return;
+                    }
+
+                    try {
+                        this.els.statusBar.textContent = "Syncing...";
+                        const res = await fetch(`${CONFIG.apiBase}/devices`);
+                        this.devices = await res.json();
+                        localStorage.setItem(CONFIG.storageKey, JSON.stringify(this.devices));
+                        this.updateOnlineStatus(true);
+                        this.render();
+                        this.runPingChecks();
+                    } catch (e) {
+                        this.updateOnlineStatus(false);
+                    }
+                } else {
+                    this.updateOnlineStatus(false);
+                }
+                this.updateCount();
+            }
+
+            async pushSync(force = false) {
+                if (!this.isOnline && !force) {
+                    this.hasUnsyncedChanges = true;
+                    localStorage.setItem('unsynced_changes', 'true');
+                    this.updateOnlineStatus(false);
+                    return false;
+                }
+
+                try {
+                    const res = await fetch(`${CONFIG.apiBase}/sync`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(this.devices)
+                    });
+
+                    if (res.ok) {
+                        this.hasUnsyncedChanges = false;
+                        localStorage.removeItem('unsynced_changes');
+                        this.updateOnlineStatus(true);
+                        return true;
+                    }
+                    throw new Error("Server rejected sync");
+                } catch (e) {
+                    console.warn("Sync push failed, queuing for later.", e);
+                    this.hasUnsyncedChanges = true;
+                    localStorage.setItem('unsynced_changes', 'true');
+                    this.updateOnlineStatus(false);
+                    return false;
+                }
+            }
+
+            updateOnlineStatus(isOnline) {
+                this.isOnline = isOnline;
+
+                if (this.hasUnsyncedChanges) {
+                    this.els.dbInd.textContent = "Unsynced Edits";
+                    this.els.dbInd.className = "text-xs font-bold px-2 py-0.5 rounded bg-yellow-900 text-yellow-300 border border-yellow-700";
+                    this.els.statusBar.textContent = "Waiting for connection to save changes...";
+                } else if (isOnline) {
+                    this.els.dbInd.textContent = "DB Connected";
+                    this.els.dbInd.className = "text-xs font-bold px-2 py-0.5 rounded bg-green-900 text-green-300 border border-green-700";
+                    this.updateCount();
+                } else {
+                    this.els.dbInd.textContent = "Offline Mode";
+                    this.els.dbInd.className = "text-xs font-bold px-2 py-0.5 rounded bg-red-900 text-red-300 border border-red-700";
+                    this.updateCount();
+                }
+            }
+
+            updateCount() {
+                this.els.statusBar.textContent = `Tracking ${this.devices.length} devices.`;
+            }
+
+            async wakeDevice(mac, tsIp, stdIp) {
+                if (!this.isOnline) return this.showToast("Must be online for WoL", "error");
+
+                this.showToast(`Sending WoL to ${mac}...`);
+                try {
+                    await fetch(`${CONFIG.apiBase}/wol`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ mac, tsIp, stdIp })
+                    });
+                    this.showToast("Magic Packet Sent!", "success");
+                } catch (e) { this.showToast("WoL Failed", "error"); }
+            }
+
+            async runPingChecks() {
+                if (!this.isOnline) return;
+
+                this.devices.forEach(d => {
+                    if (d.tsIp) {
+                        this.pingSingleIp(d.id, d.tsIp, 'ts');
+                    }
+                    if (d.stdIp) {
+                        this.pingSingleIp(d.id, d.stdIp, 'std');
+                    }
+                });
+            }
+
+            async pingSingleIp(id, ip, type) {
+                const dotId = `status-${type}-${id}`;
+                const dot = document.getElementById(dotId);
+                if (dot) dot.className = 'status-dot loading';
+
+                try {
+                    const res = await fetch(`${CONFIG.apiBase}/ping`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ ip })
+                    });
+                    const data = await res.json();
+
+                    const el = document.getElementById(dotId);
+                    if (el) {
+                        el.className = `status-dot ${data.online ? 'online' : 'offline'}`;
+                        el.title = data.online ? `Online (${Math.round(data.latency * 1000)}ms)` : 'Offline';
+                    }
+                } catch (e) {
+                    const el = document.getElementById(dotId);
+                    if (el) el.className = 'status-dot offline';
+                }
+            }
+
+            openModal(mode = 'add', id = null) {
+                this.els.form.reset();
+                if (mode === 'edit' && id) {
+                    const d = this.devices.find(x => x.id === id);
+                    if (d) {
+                        this.els.modalTitle.textContent = "Edit Device";
+                        this.els.inputs.id.value = d.id;
+                        this.els.inputs.label.value = d.label;
+                        this.els.inputs.mac.value = d.mac;
+                        this.els.inputs.ref.value = d.labelRef || '';
+                        this.els.inputs.colo.value = d.colocation;
+                        this.els.inputs.type.value = d.type;
+                        this.els.inputs.tsIp.value = d.tsIp;
+                        this.els.inputs.stdIp.value = d.stdIp;
+                    }
+                } else {
+                    this.els.modalTitle.textContent = "Add New Device";
+                    this.els.inputs.id.value = Utils.uuid();
+                }
+
+                this.els.modalBackdrop.classList.remove('hidden');
+                setTimeout(() => this.els.modalBackdrop.classList.add('open'), 10);
+            }
+
+            closeModal() {
+                this.els.modalBackdrop.classList.remove('open');
+                setTimeout(() => this.els.modalBackdrop.classList.add('hidden'), 200);
+            }
+
+            saveDevice() {
+                const data = {
+                    id: this.els.inputs.id.value,
+                    label: this.els.inputs.label.value.trim().toUpperCase(),
+                    mac: this.els.inputs.mac.value.trim().toUpperCase(),
+                    labelRef: this.els.inputs.ref.value.trim(),
+                    colocation: this.els.inputs.colo.value,
+                    type: this.els.inputs.type.value,
+                    tsIp: this.els.inputs.tsIp.value.trim(),
+                    stdIp: this.els.inputs.stdIp.value.trim()
+                };
+
+                if (!data.label || !data.colocation || !data.type) {
+                    return this.showToast("Missing required fields", "error");
+                }
+
+                const idx = this.devices.findIndex(d => d.id === data.id);
+                if (idx !== -1) this.devices[idx] = data;
+                else this.devices.push(data);
+
+                localStorage.setItem(CONFIG.storageKey, JSON.stringify(this.devices));
+                this.pushSync();
+
+                this.closeModal();
+                this.render();
+                this.showToast("Device Saved", "success");
+            }
+
+            deleteDevice(id) {
+                const d = this.devices.find(x => x.id === id);
+                this.confirm("Delete Device", `Delete ${d.label}?`, [
+                    { label: "Cancel", class: "text-gray-400", value: false },
+                    { label: "Delete", class: "bg-red-600 text-white rounded", value: true }
+                ]).then(ok => {
+                    if (ok) {
+                        this.devices = this.devices.filter(x => x.id !== id);
+                        localStorage.setItem(CONFIG.storageKey, JSON.stringify(this.devices));
+                        this.pushSync();
+                        this.render();
+                        this.showToast("Deleted", "neutral");
+                    }
+                });
+            }
+
+            exportData() {
+                if (this.devices.length === 0) return this.showToast("Nothing to export", "error");
+                const blob = new Blob([JSON.stringify(this.devices, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `NETCAT_${Utils.dateString()}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+            }
+
+            triggerImport() { this.els.fileInput.click(); }
+
+            handleImport(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    try {
+                        const raw = JSON.parse(ev.target.result);
+                        let incoming = Array.isArray(raw) ? raw : Object.values(raw).flat();
+
+                        incoming = incoming.map(d => ({
+                            id: d.id || Utils.uuid(),
+                            label: (d.label || 'IMP').toUpperCase(),
+                            mac: (d.mac || '').toUpperCase(),
+                            labelRef: d.labelRef || '',
+                            colocation: d.colocation || 'UNKNOWN',
+                            type: d.type || 'UNKNOWN',
+                            tsIp: d.tsIp || '',
+                            stdIp: d.stdIp || ''
+                        }));
+
+                        this.confirm("Import", `Found ${incoming.length} devices. Overwrite existing?`, [
+                            { label: "Cancel", class: "text-gray-400", value: false },
+                            { label: "Overwrite", class: "bg-blue-600 text-white rounded", value: true }
+                        ]).then(overwrite => {
+                            if (overwrite) {
+                                this.devices = incoming;
+                                localStorage.setItem(CONFIG.storageKey, JSON.stringify(this.devices));
+                                this.pushSync();
+                                this.render();
+                                this.showToast(`Imported ${incoming.length} devices`, "success");
+                            }
+                        });
+                    } catch (err) { this.showToast("Invalid JSON", "error"); }
+                    this.els.fileInput.value = '';
+                };
+                reader.readAsText(file);
+            }
+
+            editDevice(id) { this.openModal('edit', id); }
+            copy(t, label = 'Copied') { if (t) { Utils.copyToClipboard(t); this.showToast(label); } }
+
+            render() {
+                const query = this.els.search.value.toLowerCase().trim();
+                let list = this.devices.filter(d =>
+                    (d.label || '').toLowerCase().includes(query) ||
+                    (d.mac || '').toLowerCase().includes(query) ||
+                    (d.tsIp || '').includes(query) ||
+                    (d.stdIp || '').includes(query)
+                );
+
+                if (this.sortState.key && this.sortState.dir !== 'none') {
+                    list.sort((a, b) => {
+                        let va = (a[this.sortState.key] || '').toString().toLowerCase();
+                        let vb = (b[this.sortState.key] || '').toString().toLowerCase();
+                        if (va < vb) return this.sortState.dir === 'asc' ? -1 : 1;
+                        if (va > vb) return this.sortState.dir === 'asc' ? 1 : -1;
+                        return 0;
+                    });
+                }
+
+                this.els.tableBody.innerHTML = '';
+                list.forEach(d => {
+                    const tr = document.createElement('tr');
+                    tr.className = 'hover:bg-gray-750 transition-colors group border-b border-gray-700/50';
+                    tr.dataset.id = d.id;
+                    tr.draggable = true;
+
+                    const tsStatusDot = d.tsIp ? `<span id="status-ts-${d.id}" class="status-dot shrink-0" title="Unknown"></span>` : '';
+                    const stdStatusDot = d.stdIp ? `<span id="status-std-${d.id}" class="status-dot shrink-0" title="Unknown"></span>` : '';
+
+                    let labelHtml = d.labelRef && Utils.isUrl(d.labelRef)
+                        ? `<a href="${d.labelRef}" target="_blank" class="font-medium text-blue-400 hover:underline flex items-center gap-1">${d.label} <i data-feather="external-link" class="w-3 h-3"></i></a>`
+                        : `<span class="font-medium text-white">${d.label}</span>`;
+
+                    tr.innerHTML = `
+                        <td class="p-3 text-center text-gray-600 cursor-move drag-handle"><i data-feather="menu" class="w-4 h-4"></i></td>
+                        <td class="p-3">${labelHtml}</td>
+                        <td class="p-3 font-mono text-xs text-gray-400">${d.mac ? `<span class="cursor-pointer hover:text-white" onclick="app.copy('${d.mac}', 'MAC Copied')">${d.mac}</span>` : '-'}</td>
+                        <td class="p-3 text-gray-300 text-xs">${d.colocation}</td>
+                        <td class="p-3 font-mono text-xs text-blue-300">
+                            <div class="flex items-center gap-2">
+                                ${tsStatusDot} 
+                                <span class="cursor-pointer hover:text-white truncate" onclick="app.copy('${d.tsIp}')">${d.tsIp || '-'}</span>
+                            </div>
+                        </td>
+                        <td class="p-3 font-mono text-xs text-green-300">
+                            <div class="flex items-center gap-2">
+                                ${stdStatusDot}
+                                <span class="cursor-pointer hover:text-white truncate" onclick="app.copy('${d.stdIp}')">${d.stdIp || '-'}</span>
+                            </div>
+                        </td>
+                        <td class="p-3 text-gray-400 text-xs">${d.type}</td>
+                        <td class="p-3 text-center flex justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button class="p-1 rounded transition-colors ${this.isOnline ? 'text-yellow-400 hover:bg-yellow-400/20' : 'text-gray-600 cursor-not-allowed'}" 
+                                onclick="app.wakeDevice('${d.mac}', '${d.tsIp}', '${d.stdIp}')" 
+                                title="${this.isOnline ? 'Wake Device' : 'WoL unavailable offline'}">
+                                <i data-feather="power" class="w-4 h-4"></i>
+                            </button>
+                            <button class="p-1 text-blue-400 hover:bg-blue-400/20 rounded" onclick="app.editDevice('${d.id}')" title="Edit"><i data-feather="edit-2" class="w-4 h-4"></i></button>
+                            <button class="p-1 text-red-400 hover:bg-red-400/20 rounded" onclick="app.deleteDevice('${d.id}')" title="Delete"><i data-feather="trash-2" class="w-4 h-4"></i></button>
+                        </td>
+                    `;
+                    this.els.tableBody.appendChild(tr);
+                });
+                feather.replace();
+            }
+
+            populateSelects() {
+                const mk = (o) => Object.keys(o).map(k => `<option value="${k}">${k}</option>`).join('');
+                this.els.inputs.colo.innerHTML = '<option value="">Select...</option>' + mk(CONFIG.scheme.colocations);
+                this.els.inputs.type.innerHTML = '<option value="">Select...</option>' + mk(CONFIG.scheme.types);
+            }
+
+            showToast(msg, type = 'neutral') {
+                const el = document.createElement('div');
+                const c = type === 'error' ? 'border-red-500 text-red-400' : (type === 'success' ? 'border-green-500 text-green-400' : 'border-blue-500 text-blue-400');
+                el.className = `toast bg-gray-800 text-white px-4 py-3 rounded shadow-xl border-l-4 ${c}`;
+                el.innerHTML = msg;
+                document.getElementById('toast-container').appendChild(el);
+                requestAnimationFrame(() => el.classList.add('show'));
+                setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 300); }, 3000);
+            }
+
+            confirm(title, msg, buttons) {
+                return new Promise(resolve => {
+                    this.els.confirmTitle.innerText = title;
+                    this.els.confirmMsg.innerText = msg;
+                    this.els.confirmActions.innerHTML = '';
+                    buttons.forEach(b => {
+                        const btn = document.createElement('button');
+                        btn.className = `px-4 py-2 text-sm font-medium ${b.class}`;
+                        btn.textContent = b.label;
+                        btn.onclick = () => {
+                            this.els.confirmModal.classList.remove('open');
+                            setTimeout(() => { this.els.confirmModal.classList.add('hidden'); resolve(b.value); }, 200);
+                        };
+                        this.els.confirmActions.appendChild(btn);
+                    });
+                    this.els.confirmModal.classList.remove('hidden');
+                    setTimeout(() => this.els.confirmModal.classList.add('open'), 10);
+                });
+            }
+
+            setupEventListeners() {
+                this.els.btnAdd.onclick = () => this.openModal('add');
+                this.els.btnImport.onclick = () => this.triggerImport();
+                this.els.btnExport.onclick = () => this.exportData();
+                this.els.fileInput.onchange = (e) => this.handleImport(e);
+                this.els.search.oninput = () => this.render();
+
+                this.els.modalClose.onclick = () => this.closeModal();
+                this.els.btnCancel.onclick = () => this.closeModal();
+                this.els.btnSave.onclick = () => this.saveDevice();
+
+                document.querySelectorAll('th[data-sort]').forEach(th => {
+                    th.onclick = () => {
+                        const key = th.dataset.sort;
+                        if (this.sortState.key === key) {
+                            if (this.sortState.dir === 'asc') this.sortState.dir = 'desc';
+                            else { this.sortState.dir = 'none'; this.sortState.key = null; }
+                        } else {
+                            this.sortState.key = key;
+                            this.sortState.dir = 'asc';
+                        }
+                        this.render();
+                    };
+                });
+
+                const tb = this.els.tableBody;
+                tb.addEventListener('dragstart', e => {
+                    if (e.target.closest('.drag-handle')) {
+                        this.dragSrc = e.target.closest('tr');
+                        e.dataTransfer.effectAllowed = 'move';
+                        setTimeout(() => this.dragSrc.classList.add('dragging'), 0);
+                    } else {
+                        e.preventDefault();
+                    }
+                });
+                tb.addEventListener('dragover', e => {
+                    e.preventDefault();
+                    const row = e.target.closest('tr');
+                    if (row && row !== this.dragSrc) {
+                        const rect = row.getBoundingClientRect();
+                        const next = (e.clientY - rect.top) / (rect.bottom - rect.top) > 0.5;
+                        tb.insertBefore(this.dragSrc, next ? row.nextSibling : row);
+                    }
+                });
+                tb.addEventListener('dragend', () => {
+                    if (this.dragSrc) {
+                        this.dragSrc.classList.remove('dragging');
+                        this.dragSrc = null;
+                        const newOrderIds = Array.from(tb.children).map(tr => tr.dataset.id);
+                        this.devices.sort((a, b) => newOrderIds.indexOf(a.id) - newOrderIds.indexOf(b.id));
+                        localStorage.setItem(CONFIG.storageKey, JSON.stringify(this.devices));
+                        this.pushSync();
+                    }
+                });
+            }
+        }
+
+        const app = new NetworkApp();
+        window.app = app;
+
+        // UPDATED: Registering with a relative path
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js')
+                    .then(registration => {
+                        console.log('[Service Worker] Registered with scope:', registration.scope);
+                    })
+                    .catch(err => {
+                        console.error('[Service Worker] Registration failed:', err);
+                    });
+            });
+        }
+    </script>
+</body>
+
+</html>
