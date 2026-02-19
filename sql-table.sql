@@ -1,0 +1,15 @@
+CREATE DATABASE IF NOT EXISTS netcat;
+USE netcat;
+
+CREATE TABLE IF NOT EXISTS devices (
+    id VARCHAR(36) PRIMARY KEY,
+    label VARCHAR(255) NOT NULL,
+    mac VARCHAR(17),
+    labelRef VARCHAR(500),
+    colocation VARCHAR(100),
+    type VARCHAR(100),
+    tsIp VARCHAR(45),
+    stdIp VARCHAR(45),
+    last_seen TIMESTAMP NULL, -- For Ping status
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
