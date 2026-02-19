@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  mariadb:
+    image: mariadb:10.11
+    container_name: netcat_db
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: root-secret-password
+      MARIADB_DATABASE: netcat
+      MARIADB_USER: netcat_user
+      MARIADB_PASSWORD: netcat_password
+    volumes:
+      - db_data:/var/lib/mysql
+    networks:
+      - netcat_net
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: netcat_api
+    restart: unless-stopped
+    environment:
+      DB_HOST: mariadb
+      DB_USER: netcat_user
+      DB_PASS: netcat_password
+      DB_NAME: netcat
+    # Required to allow Python to send ICMP Ping packets from inside Docker
+    cap_add:
+      - NET_RAW
+    depends_on:
+      - mariadb
+    networks:
+      - netcat_net
+
+  web:
+    image: nginx:alpine
+    container_name: netcat_web
+    restart: unless-stopped
+    ports:
+      # Access the app in your browser at http://<your-ip>:8080
+      - "8080:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - api
+    networks:
+      - netcat_net
+
+networks:
+  netcat_net:
+    name: netcat_net
+
+volumes:
+  db_data:

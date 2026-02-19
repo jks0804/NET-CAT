@@ -1,0 +1,67 @@
+<?xml version="1.0"?>
+<Container version="2">
+	<Name>netcat-backend</Name>
+	<Repository>python:3.11-slim</Repository>
+	<Registry>https://hub.docker.com/_/python</Registry>
+	<Network>docnet</Network>
+	<MyIP/>
+	<Shell>sh</Shell>
+	<Privileged>false</Privileged>
+	<Support/>
+	<Project>https://www.python.org/</Project>
+	<Overview>Net-Cat Backend Worker. Handles WoL, dual-IP Ping checks, and MariaDB connections.</Overview>
+	<Category>Tools:Utilities</Category>
+	<WebUI>http://[IP]:[PORT:5000]/</WebUI>
+	<TemplateURL/>
+	<Icon>https://raw.githubusercontent.com/linuxserver/docker-templates/master/linuxserver.io/img/python-icon.png</Icon>
+	<ExtraParams>--cap-add=NET_RAW</ExtraParams>
+	<PostArgs/>
+	<CPUset/>
+	<DateInstalled>1700000000</DateInstalled>
+	<DonateText/>
+	<DonateLink/>
+	<Description>Runs the Python API for Net-Cat. Connects to MariaDB and executes background networking tasks.</Description>
+	<Networking>
+		<Mode>docnet</Mode>
+		<Publish>
+			<Port>
+				<HostPort>5000</HostPort>
+				<ContainerPort>5000</ContainerPort>
+				<Protocol>tcp</Protocol>
+			</Port>
+		</Publish>
+	</Networking>
+	
+	<Data>
+		<Volume>
+			<HostDir>/mnt/user/appdata/netcat/backend/</HostDir>
+			<ContainerDir>/app/</ContainerDir>
+			<Mode>rw</Mode>
+		</Volume>
+	</Data>
+
+	<Environment>
+		<Variable>
+			<Value>1</Value>
+			<Name>PYTHONUNBUFFERED</Name>
+			<Mode/>
+		</Variable>
+	</Environment>
+
+	<Config Name="Host Port" Target="5000" Default="5000" Mode="tcp" Description="API Port" Type="Port" Display="always" Required="true" Mask="false">5000</Config>
+	
+	<Config Name="Backend Directory" Target="/app/" Default="/mnt/user/appdata/netcat/backend/" Mode="rw" Description="Path to your backend folder (containing api.py and requirements.txt) on the Unraid array." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/netcat/backend/</Config>
+	
+	<Config Name="Database Host" Target="DB_HOST" Default="mariadb" Mode="" Description="IP address or container name of your MariaDB database." Type="Variable" Display="always" Required="true" Mask="false">mariadb</Config>
+	
+	<Config Name="Database Name" Target="DB_NAME" Default="netcat" Mode="" Description="Name of the database." Type="Variable" Display="always" Required="true" Mask="false">netcat</Config>
+	
+	<Config Name="Database User" Target="DB_USER" Default="netcat_user" Mode="" Description="Database username." Type="Variable" Display="always" Required="true" Mask="false">netcat_user</Config>
+	
+	<Config Name="Database Password" Target="DB_PASS" Default="netcat_password" Mode="" Description="Database password." Type="Variable" Display="always" Required="true" Mask="true">netcat_password</Config>
+	
+	<Config Name="Python Unbuffered" Target="PYTHONUNBUFFERED" Default="1" Mode="" Description="Allows Python logs to stream directly to Unraid's log viewer without delay." Type="Variable" Display="advanced" Required="false" Mask="false">1</Config>
+
+	<Command>sh -c "cd /app &amp;&amp; pip install --no-cache-dir -r requirements.txt &amp;&amp; python api.py"</Command>
+	<Banner></Banner>
+</Container>
