@@ -1,571 +1,599 @@
 <!DOCTYPE html>
 <html lang="en" class="dark">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Network Device Catalog</title>
-    <!-- Load Tailwind CSS -->
-    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-    <!-- Load Feather Icons -->
-    <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
-    
-    <style>
-        /* Custom Styles */
-        body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-        }
-        
-        /* Custom scrollbar for a darker theme */
-        ::-webkit-scrollbar {
-            width: 8px;
-            height: 8px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #1f2937; /* bg-gray-800 */
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #4b5563; /* bg-gray-600 */
-            border-radius: 4px;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #6b7280; /* bg-gray-500 */
-        }
-        
-        /* Sort icon visibility */
-        .sort-icon {
-            display: inline-block;
-            opacity: 0.2;
-            transition: opacity 0.2s;
-        }
-        .sortable-header.asc .sort-icon.up,
-        .sortable-header.desc .sort-icon.down {
-            opacity: 1;
-        }
-        
-        /* Style for drag handle */
-        .drag-handle {
-            cursor: move; /* Use 'move' cursor for better affordance */
-            color: #6b7280; /* text-gray-500 */
-        }
-        
-        /* Style for the row being dragged */
-        tr.dragging {
-            opacity: 0.5;
-            background-color: #374151; /* bg-gray-700 */
-        }
-        
-        /* Style for the drop target indicator */
-        tr.drag-over {
-            border-bottom: 2px solid #3b82f6; /* blue-500 */
-        }
-        
-        /* Custom modal backdrop */
-        .modal-backdrop {
-            display: none; /* Hidden by default */
-            position: fixed;
-            inset: 0;
-            background-color: rgba(0, 0, 0, 0.75);
-            z-index: 40;
-            opacity: 0;
-            transition: opacity 0.3s ease-in-out;
-        }
-        .modal-backdrop.open {
-            display: block;
-            opacity: 1;
-        }
-        
-        /* Custom modal panel */
-        .modal-panel {
-            display: none; /* Hidden by default */
-            position: fixed;
-            top: 50%;
-            left: 50%;
-            transform: translate(-50%, -50%);
-            z-index: 50;
-            opacity: 0;
-            transform: translate(-50%, -60%); /* Start slightly up */
-            transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
-        }
-        .modal-panel.open {
-            display: block;
-            opacity: 1;
-            transform: translate(-50%, -50%); /* End in center */
-        }
-        
-        /* Custom alert/toast notification */
-        #alert-box {
-            position: fixed;
-            bottom: -100px; /* Start off-screen */
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 100;
-            transition: bottom 0.5s ease-in-out;
-        }
-        #alert-box.show {
-            bottom: 20px; /* Slide in */
-        }
-        
-    </style>
-</head>
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Network Device Catalog</title>
+        <!-- Load Tailwind CSS -->
+        <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+        <!-- Load Feather Icons -->
+        <script src="https://cdn.jsdelivr.net/npm/feather-icons/dist/feather.min.js"></script>
 
-<body class="bg-gray-900 text-gray-200">
-    
-    <!-- Main Content -->
-    <div class="container mx-auto p-4 md:p-8">
+        <style>
+            /* Custom Styles */
+            body {
+                font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            }
 
-        <!-- Header -->
-        <header class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
-            <h1 class="text-3xl font-bold text-white">Network Device Catalog</h1>
-            <div class="flex flex-wrap justify-center sm:justify-end gap-3">
-                <button id="add-device-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow transition duration-150 flex items-center gap-2">
-                    <i data-feather="plus" class="w-5 h-5"></i>
-                    Add Device
-                </button>
-                <button id="export-json-btn" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg shadow transition duration-150 flex items-center gap-2">
-                    <i data-feather="download" class="w-5 h-5"></i>
-                    Export JSON
-                </button>
-                <label class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg shadow transition duration-150 flex items-center gap-2 cursor-pointer">
-                    <i data-feather="upload" class="w-5 h-5"></i>
-                    Import JSON
-                    <input type="file" id="import-json" class="hidden" accept="application/json">
-                </label>
+            /* Custom scrollbar for a darker theme */
+            ::-webkit-scrollbar {
+                width: 8px;
+                height: 8px;
+            }
+            ::-webkit-scrollbar-track {
+                background: #1f2937; /* bg-gray-800 */
+            }
+            ::-webkit-scrollbar-thumb {
+                background: #4b5563; /* bg-gray-600 */
+                border-radius: 4px;
+            }
+            ::-webkit-scrollbar-thumb:hover {
+                background: #6b7280; /* bg-gray-500 */
+            }
+
+            /* Sort icon visibility */
+            .sort-icon {
+                display: inline-block;
+                opacity: 0.2;
+                transition: opacity 0.2s;
+            }
+            .sortable-header.asc .sort-icon.up,
+            .sortable-header.desc .sort-icon.down {
+                opacity: 1;
+            }
+
+            /* Style for drag handle */
+            .drag-handle {
+                cursor: move; /* Use 'move' cursor for better affordance */
+                color: #6b7280; /* text-gray-500 */
+            }
+
+            /* Style for the row being dragged */
+            tr.dragging {
+                opacity: 0.5;
+                background-color: #374151; /* bg-gray-700 */
+            }
+
+            /* Style for the drop target indicator */
+            tr.drag-over {
+                border-bottom: 2px solid #3b82f6; /* blue-500 */
+            }
+
+            /* Custom modal backdrop */
+            .modal-backdrop {
+                display: none; /* Hidden by default */
+                position: fixed;
+                inset: 0;
+                background-color: rgba(0, 0, 0, 0.75);
+                z-index: 40;
+                opacity: 0;
+                transition: opacity 0.3s ease-in-out;
+            }
+            .modal-backdrop.open {
+                display: block;
+                opacity: 1;
+            }
+
+            /* Custom modal panel */
+            .modal-panel {
+                display: none; /* Hidden by default */
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                z-index: 50;
+                opacity: 0;
+                transform: translate(-50%, -60%); /* Start slightly up */
+                transition: opacity 0.3s ease-in-out, transform 0.3s ease-in-out;
+            }
+            .modal-panel.open {
+                display: block;
+                opacity: 1;
+                transform: translate(-50%, -50%); /* End in center */
+            }
+
+            /* Custom alert/toast notification */
+            #alert-box {
+                position: fixed;
+                bottom: -100px; /* Start off-screen */
+                left: 50%;
+                transform: translateX(-50%);
+                z-index: 100;
+                transition: bottom 0.5s ease-in-out;
+            }
+            #alert-box.show {
+                bottom: 20px; /* Slide in */
+            }
+        </style>
+    </head>
+
+    <body class="bg-gray-900 text-gray-200">
+        <!-- Main Content -->
+        <div class="container mx-auto p-4 md:p-8">
+            <!-- Header -->
+            <header class="flex flex-col sm:flex-row justify-between items-center mb-6 gap-4">
+                <h1 class="text-3xl font-bold text-white">Network Device Catalog</h1>
+                <div class="flex flex-wrap justify-center sm:justify-end gap-3">
+                    <button type="button" id="add-device-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow transition duration-150 flex items-center gap-2">
+                        <i data-feather="plus" class="w-5 h-5"></i>
+                        Add Device
+                    </button>
+                    <button type="button" id="export-json-btn" class="bg-gray-600 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded-lg shadow transition duration-150 flex items-center gap-2">
+                        <i data-feather="download" class="w-5 h-5"></i>
+                        Export JSON
+                    </button>
+                    <label class="bg-green-600 hover:bg-green-700 text-white font-bold py-2 px-4 rounded-lg shadow transition duration-150 flex items-center gap-2 cursor-pointer">
+                        <i data-feather="upload" class="w-5 h-5"></i>
+                        Import JSON
+                        <input type="file" id="import-json" class="hidden" accept="application/json">
+                    </label>
+                </div>
+            </header>
+
+            <!-- Search Bar -->
+            <div class="mb-4">
+                <input
+                    type="text"
+                    id="search-input"
+                    class="w-full bg-gray-800 text-white border border-gray-700 rounded-lg py-2 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    placeholder="Search by Label, MAC, IP, Colocation, or Type..."
+            >
             </div>
-        </header>
 
-        <!-- Search Bar -->
-        <div class="mb-4">
-            <input type="text" id="search-input" class="w-full bg-gray-800 text-white border border-gray-700 rounded-lg py-2 px-4 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="Search by Label, MAC, IP, Colocation, or Type...">
+            <!-- Device Table -->
+            <div id="table-container" class="bg-gray-800 rounded-lg shadow-lg overflow-x-auto hidden">
+                <table class="w-full text-left table-auto">
+                    <thead class="bg-gray-700">
+                        <tr>
+                            <th class="p-4 w-12"><i data-feather="move" class="w-5 h-5 text-gray-500"></i></th>
+                            <th class="p-4 sortable-header" data-sort="label">Label <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
+                            <th class="p-4 sortable-header" data-sort="mac">MAC Address <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
+                            <th class="p-4 sortable-header" data-sort="colocation">Colocation <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
+                            <th class="p-4 sortable-header" data-sort="type">Device Type <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
+                            <th class="p-4 sortable-header" data-sort="ip">IPv4 Address <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
+                            <th class="p-4">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="device-table-body" class="divide-y divide-gray-700">
+                        <!-- Rows will be injected here by JavaScript -->
+                        <tr id="no-devices-row" class="hidden">
+                            <td colspan="7" class="p-6 text-center text-gray-400">No devices found.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
         </div>
 
-        <!-- Device Table -->
-        <div id="table-container" class="bg-gray-800 rounded-lg shadow-lg overflow-x-auto hidden">
-            <table class="w-full text-left table-auto">
-                <thead class="bg-gray-700">
-                    <tr>
-                        <th class="p-4 w-12"><i data-feather="move" class="w-5 h-5 text-gray-500"></i></th>
-                        <th class="p-4 sortable-header" data-sort="label">Label <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
-                        <th class="p-4 sortable-header" data-sort="mac">MAC Address <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
-                        <th class="p-4 sortable-header" data-sort="colocation">Colocation <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
-                        <th class="p-4 sortable-header" data-sort="type">Device Type <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
-                        <th class="p-4 sortable-header" data-sort="ip">IPv4 Address <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
-                        <th class="p-4">Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="device-table-body" class="divide-y divide-gray-700">
-                    <!-- Rows will be injected here by JavaScript -->
-                    <tr id="no-devices-row" class="hidden">
-                        <td colspan="7" class="p-6 text-center text-gray-400">No devices found.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
+        <!-- Add/Edit Device Modal -->
+        <div id="modal-backdrop" class="modal-backdrop"></div>
+        <div id="device-modal" class="modal-panel bg-gray-800 rounded-lg shadow-2xl w-full max-w-lg">
+            <form id="device-form">
+                <div class="p-6">
+                    <h2 id="modal-title" class="text-2xl font-bold text-white mb-4">Add New Device</h2>
 
-    <!-- Add/Edit Device Modal -->
-    <div id="modal-backdrop" class="modal-backdrop"></div>
-    <div id="device-modal" class="modal-panel bg-gray-800 rounded-lg shadow-2xl w-full max-w-lg">
-        <form id="device-form">
+                    <!-- Hidden field for editing -->
+                    <input type="hidden" id="device-id">
+
+                    <div class="space-y-4">
+                        <div>
+                            <label for="label" class="block text-sm font-medium text-gray-300 mb-1">Device Label</label>
+                            <input type="text" id="label" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                        </div>
+
+                        <div>
+                            <label for="mac" class="block text-sm font-medium text-gray-300 mb-1">MAC Address (Optional)</label>
+                            <input type="text" id="mac" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="XX:XX:XX:XX:XX:XX">
+                        </div>
+
+                        <div>
+                            <label for="colocation" class="block text-sm font-medium text-gray-300 mb-1">Colocation</label>
+                            <select id="colocation" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                <option value="">Select a colocation...</option>
+                                <!-- Options injected by JS -->
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="type" class="block text-sm font-medium text-gray-300 mb-1">Device Type</label>
+                            <select id="type" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                                <option value="">Select a device type...</option>
+                                <!-- Options injected by JS -->
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="ip" class="block text-sm font-medium text-gray-300 mb-1">IPv4 Address</label>
+                            <input type="text" id="ip" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
+                            <p id="ip-helper" class="text-xs text-gray-400 mt-1">Select Colocation and Type to generate. You can edit the last number.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-gray-700 px-6 py-4 flex justify-end gap-3 rounded-b-lg">
+                    <button type="button" id="modal-cancel-btn" class="bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-lg shadow transition duration-150">Cancel</button>
+                    <button type="submit" id="modal-save-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow transition duration-150">Save Device</button>
+                </div>
+            </form>
+        </div>
+        <!-- Custom Alert / Toast -->
+        <div id="alert-box" class="p-4 rounded-lg shadow-lg">
+            <span id="alert-title" class="font-bold">Success!</span>
+            <span id="alert-message">Your device has been saved.</span>
+        </div>
+        <div id="confirm-modal-backdrop" class="modal-backdrop"></div>
+        <div id="confirm-modal" class="modal-panel bg-gray-800 rounded-lg shadow-2xl w-full max-w-sm">
             <div class="p-6">
-                <h2 id="modal-title" class="text-2xl font-bold text-white mb-4">Add New Device</h2>
-                
-                <!-- Hidden field for editing -->
-                <input type="hidden" id="device-id">
-                
-                <div class="space-y-4">
-                    <div>
-                        <label for="label" class="block text-sm font-medium text-gray-300 mb-1">Device Label</label>
-                        <input type="text" id="label" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
-                    </div>
-                    
-                    <div>
-                        <label for="mac" class="block text-sm font-medium text-gray-300 mb-1">MAC Address (Optional)</label>
-                        <input type="text" id="mac" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500" placeholder="XX:XX:XX:XX:XX:XX">
-                    </div>
-                    
-                    <div>
-                        <label for="colocation" class="block text-sm font-medium text-gray-300 mb-1">Colocation</e-label>
-                        <select id="colocation" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
-                            <option value="">Select a colocation...</option>
-                            <!-- Options injected by JS -->
-                        </select>
-                    </div>
-
-                    <div>
-                        <label for="type" class="block text-sm font-medium text-gray-300 mb-1">Device Type</label>
-                        <select id="type" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
-                            <option value="">Select a device type...</option>
-                            <!-- Options injected by JS -->
-                        </select>
-                    </div>
-                    
-                    <div>
-                        <label for="ip" class="block text-sm font-medium text-gray-300 mb-1">IPv4 Address</label>
-                        <input type="text" id="ip" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500" required>
-                        <p id="ip-helper" class="text-xs text-gray-400 mt-1">Select Colocation and Type to generate. You can edit the last number.</p>
-                    </div>
-
+                <h2 id="confirm-title" class="text-xl font-bold text-white mb-4">Are you sure?</h2>
+                <p id="confirm-message" class="text-gray-300 mb-6">This action cannot be undone.</p>
+                <div class="flex justify-end gap-3">
+                    <button type="button" id="confirm-cancel-btn" class="bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-lg shadow transition duration-150">Cancel</button>
+                    <button type="button" id="confirm-ok-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg shadow transition duration-150">Confirm</button>
                 </div>
             </div>
-            
-            <div class="bg-gray-700 px-6 py-4 flex justify-end gap-3 rounded-b-lg">
-                <button type="button" id="modal-cancel-btn" class="bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-lg shadow transition duration-150">Cancel</button>
-                <button type="submit" id="modal-save-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg shadow transition duration-150">Save Device</button>
-            </div>
-        </form>
-    </div>
-    
-    <!-- Custom Alert / Toast -->
-    <div id="alert-box" class="p-4 rounded-lg shadow-lg">
-        <span id="alert-title" class="font-bold">Success!</span>
-        <span id="alert-message">Your device has been saved.</span>
-    </div>
-    
-    <!-- Custom Confirm Modal -->
-    <div id="confirm-modal-backdrop" class="modal-backdrop"></div>
-    <div id="confirm-modal" class="modal-panel bg-gray-800 rounded-lg shadow-2xl w-full max-w-sm">
-        <div class="p-6">
-            <h2 id="confirm-title" class="text-xl font-bold text-white mb-4">Are you sure?</h2>
-            <p id="confirm-message" class="text-gray-300 mb-6">This action cannot be undone.</p>
-            <div class="flex justify-end gap-3">
-                <button id="confirm-cancel-btn" class="bg-gray-600 hover:bg-gray-500 text-white font-bold py-2 px-4 rounded-lg shadow transition duration-150">Cancel</button>
-                <button id="confirm-ok-btn" class="bg-red-600 hover:bg-red-700 text-white font-bold py-2 px-4 rounded-lg shadow transition duration-150">Confirm</button>
-            </div>
         </div>
-    </div>
 
+        <script>
+            document.addEventListener("DOMContentLoaded", () => {
+                // --- CONFIGURATION ---
 
-    <script>
-        document.addEventListener('DOMContentLoaded', () => {
+                // Set the first octet for IP generation
+                const IP_FIRST_OCTET = "10|100";
 
-            // --- CONFIGURATION ---
-            
-            // Set the first octet for IP generation
-            const IP_FIRST_OCTET = '10';
+                // List of octets to exclude from generation (e.g., gateways)
+                const EXCLUDED_OCTETS = [1, 69, 37];
 
-            // List of octets to exclude from generation (e.g., gateways)
-            const EXCLUDED_OCTETS = [1, 69, 37];
-            
-            // IP Scheme Configuration
-            const ipScheme = {
-                colocations: {
-                    'OPOLLO.ONE': '64',
-                    'PARAGREEN.TWO': '128',
-                    'ECHOFLEET.THREE': '168'
-                },
-                types: {
-                    'Handhelds': '123',
-                    'Servers': '16',
-                    'Personal Devices': '8',
-                    'Services': '32',
-                    'PC’s': '13',
-                    'Family Devices': '128',
-                    'IoT': '107'
-                }
-            };
-            
-            // --- ELEMENT SELECTORS ---
-            const $ = document.querySelector.bind(document);
-            const tableBody = $('#device-table-body');
-            const noDevicesRow = $('#no-devices-row');
-            const tableContainer = $('#table-container');
-            const searchInput = $('#search-input');
-            
-            // Modals & Forms
-            const modal = $('#device-modal');
-            const modalBackdrop = $('#modal-backdrop');
-            const modalTitle = $('#modal-title');
-            const modalCancelBtn = $('#modal-cancel-btn');
-            const modalSaveBtn = $('#modal-save-btn');
-            const deviceForm = $('#device-form');
-            const deviceIdInput = $('#device-id');
-            const labelInput = $('#label');
-            const macInput = $('#mac');
-            const colocationInput = $('#colocation');
-            const typeInput = $('#type');
-            const ipInput = $('#ip');
-            const ipHelper = $('#ip-helper');
-            
-            const confirmModal = $('#confirm-modal');
-            const confirmBackdrop = $('#confirm-modal-backdrop');
-            
-            // Buttons
-            $('#add-device-btn').addEventListener('click', openAddModal);
+                // IP Scheme Configuration
+                const ipScheme = {
+                    colocations: {
+                        "OPOLLO.ONE": "64",
+                        "PARAGREEN.TWO": "128",
+                        "ECHOFLEET.THREE": "168",
+                    },
+                    types: {
+                        Handhelds: "123",
+                        Servers: "16",
+                        "Personal Devices": "8",
+                        Services: "32",
+                        "PC’s": "13",
+                        "Family Devices": "128",
+                        IoT: "107",
+                    },
+                };
 
-            // App state
-            let allDevices = []; // Full list from localStorage
-            let filteredDevices = []; // List after search/sort
-            let currentSort = { column: 'custom', direction: 'asc' }; // Start with custom order
-            let currentSearch = '';
-            let isEditing = false;
-            let draggedRow = null;
-            let alertTimeout;
-            
-            // Confirm modal promise resolvers
-            let confirmResolve;
+                // --- ELEMENT SELECTORS ---
+                const $ = document.querySelector.bind(document);
+                const tableBody = $("#device-table-body");
+                const noDevicesRow = $("#no-devices-row");
+                const tableContainer = $("#table-container");
+                const searchInput = $("#search-input");
 
-            
-            // --- INITIALIZATION ---
-            
-            function initializeApp() {
-                // Populate select dropdowns
-                for (const key in ipScheme.colocations) {
-                    colocationInput.options.add(new Option(key, key));
-                }
-                for (const key in ipScheme.types) {
-                    typeInput.options.add(new Option(key, key));
-                }
+                // Modals & Forms
+                const modal = $("#device-modal");
+                const modalBackdrop = $("#modal-backdrop");
+                const modalTitle = $("#modal-title");
+                const modalCancelBtn = $("#modal-cancel-btn");
+                const modalSaveBtn = $("#modal-save-btn");
+                const deviceForm = $("#device-form");
+                const deviceIdInput = $("#device-id");
+                const labelInput = $("#label");
+                const macInput = $("#mac");
+                const colocationInput = $("#colocation");
+                const typeInput = $("#type");
+                const ipInput = $("#ip");
+                const ipHelper = $("#ip-helper");
 
-                // Attach event listeners
-                searchInput.addEventListener('input', (e) => {
-                    currentSearch = e.target.value;
-                    renderTable();
-                });
-                
-                deviceForm.addEventListener('submit', handleFormSubmit);
-                modalCancelBtn.addEventListener('click', closeDeviceModal);
-                modalBackdrop.addEventListener('click', closeDeviceModal);
-                
-                // IP Generation listeners
-                colocationInput.addEventListener('change', autoUpdateIP);
-                typeInput.addEventListener('change', autoUpdateIP);
-                
-                // Sort listeners
-                document.querySelectorAll('.sortable-header').forEach(header => {
-                    header.addEventListener('click', () => handleSort(header.dataset.sort));
-                });
-                
-                // Event Delegation for table actions (Optimization)
-                tableBody.addEventListener('click', handleTableClick);
-                
-                // Drag/drop listeners for reordering
-                tableBody.addEventListener('dragstart', handleDragStart);
-                tableBody.addEventListener('dragover', handleDragOver);
-                tableBody.addEventListener('dragleave', handleDragLeave);
-                tableBody.addEventListener('drop', handleDrop);
-                tableBody.addEventListener('dragend', handleDragEnd);
-                
-                $('#export-json-btn').addEventListener('click', handleExport);
-                $('#import-json').addEventListener('change', handleImport);
-                
-                // Confirm modal listeners
-                $('#confirm-cancel-btn').addEventListener('click', () => handleConfirm(false));
-                $('#confirm-ok-btn').addEventListener('click', () => handleConfirm(true));
-                confirmBackdrop.addEventListener('click', () => handleConfirm(false));
+                const confirmModal = $("#confirm-modal");
+                const confirmBackdrop = $("#confirm-modal-backdrop");
 
-                // Load data and render
-                loadDevices();
-                renderTable(); // Initial render
-                
-                tableContainer.classList.remove('hidden'); // Show table
-            }
+                // Buttons
+                $("#add-device-btn").addEventListener("click", openAddModal);
 
+                // App state
+                let allDevices = []; // Full list from localStorage
+                let filteredDevices = []; // List after search/sort
+                let currentSort = { column: "custom", direction: "asc" }; // Start with custom order
+                let currentSearch = "";
+                let isEditing = false;
+                let draggedRow = null;
+                let alertTimeout;
 
-            // --- DATA & STORAGE ---
-            
-            function loadDevices() {
-                const storedDevices = localStorage.getItem('networkDevices');
-                if (storedDevices) {
-                    allDevices = JSON.parse(storedDevices);
-                    // Ensure all devices have a unique ID
-                    allDevices.forEach(device => {
-                        if (!device.id) {
-                            device.id = crypto.randomUUID();
-                        }
+                // Confirm modal promise resolvers
+                let confirmResolve;
+
+                // --- INITIALIZATION ---
+
+                function initializeApp() {
+                    // Populate select dropdowns
+                    for (const key in ipScheme.colocations) {
+                        colocationInput.options.add(new Option(key, key));
+                    }
+                    for (const key in ipScheme.types) {
+                        typeInput.options.add(new Option(key, key));
+                    }
+
+                    // Auto-capitalize inputs
+                    labelInput.addEventListener("input", (e) => {
+                        const start = e.target.selectionStart;
+                        const end = e.target.selectionEnd;
+                        e.target.value = e.target.value.toUpperCase();
+                        e.target.setSelectionRange(start, end); // Preserve cursor position
                     });
-                    saveDevices(); // Re-save if IDs were added
-                } else {
-                    allDevices = [];
+                    macInput.addEventListener("input", (e) => {
+                        const start = e.target.selectionStart;
+                        const end = e.target.selectionEnd;
+                        e.target.value = e.target.value.toUpperCase();
+                        e.target.setSelectionRange(start, end); // Preserve cursor position
+                    });
+
+                    // Attach event listeners
+                    searchInput.addEventListener("input", (e) => {
+                        currentSearch = e.target.value;
+                        renderTable();
+                    });
+
+                    deviceForm.addEventListener("submit", handleFormSubmit);
+                    modalCancelBtn.addEventListener("click", closeDeviceModal);
+                    modalBackdrop.addEventListener("click", closeDeviceModal);
+
+                    // IP Generation listeners
+                    colocationInput.addEventListener("change", autoUpdateIP);
+                    typeInput.addEventListener("change", autoUpdateIP);
+
+                    // Sort listeners
+                    document.querySelectorAll(".sortable-header").forEach((header) => {
+                        header.addEventListener("click", () => handleSort(header.dataset.sort));
+                    });
+
+                    // Event Delegation for table actions (Optimization)
+                    tableBody.addEventListener("click", handleTableClick);
+
+                    // Drag/drop listeners for reordering
+                    tableBody.addEventListener("dragstart", handleDragStart);
+                    tableBody.addEventListener("dragover", handleDragOver);
+                    tableBody.addEventListener("dragleave", handleDragLeave);
+                    tableBody.addEventListener("drop", handleDrop);
+                    tableBody.addEventListener("dragend", handleDragEnd);
+
+                    $("#export-json-btn").addEventListener("click", handleExport);
+                    $("#import-json").addEventListener("change", handleImport);
+
+                    // Confirm modal listeners
+                    $("#confirm-cancel-btn").addEventListener("click", () => handleConfirm(false));
+                    $("#confirm-ok-btn").addEventListener("click", () => handleConfirm(true));
+                    confirmBackdrop.addEventListener("click", () => handleConfirm(false));
+
+                    // Load data and render
+                    loadDevices();
+                    renderTable(); // Initial render
+
+                    tableContainer.classList.remove("hidden"); // Show table
                 }
-            }
 
-            function saveDevices() {
-                try {
-                    localStorage.setItem('networkDevices', JSON.stringify(allDevices));
-                } catch (e) {
-                    console.error("Error saving to localStorage:", e);
-                    showAlert("Error: Could not save device list. Storage may be full.", "Error");
-                }
-            }
+                // --- DATA & STORAGE ---
 
-
-            // --- IP GENERATION ---
-            
-            function generateIP(colocation, type) {
-                const baseIp = getIpBase(colocation, type);
-                if (!baseIp) return null;
-                
-                const prefix = `${baseIp}.`;
-                
-                // Find all octets used by devices in the *same* subnet
-                const usedOctets = new Set(
-                    allDevices
-                        .filter(d => d.ip && d.ip.startsWith(prefix))
-                        .map(d => parseInt(d.ip.split('.')[3], 10))
-                );
-                
-                // Add reserved octets
-                EXCLUDED_OCTETS.forEach(octet => usedOctets.add(octet));
-
-                // Strategy 1: Increments of 8
-                for (let i = 8; i <= 256; i += 8) {
-                    if (i > 255) i = 255; // Cap at 255
-                    if (!usedOctets.has(i)) {
-                        return `${prefix}${i}`;
+                function loadDevices() {
+                    const storedDevices = localStorage.getItem("networkDevices");
+                    if (storedDevices) {
+                        allDevices = JSON.parse(storedDevices);
+                        // Ensure all devices have a unique ID
+                        allDevices.forEach((device) => {
+                            if (!device.id) {
+                                device.id = crypto.randomUUID();
+                            }
+                        });
+                        saveDevices(); // Re-save if IDs were added
+                    } else {
+                        allDevices = [];
                     }
-                    if (i === 255) break;
                 }
 
-                // Strategy 2: Even numbers
-                for (let i = 2; i <= 254; i += 2) {
-                    if (!usedOctets.has(i)) {
-                        return `${prefix}${i}`;
+                function saveDevices() {
+                    try {
+                        localStorage.setItem("networkDevices", JSON.stringify(allDevices));
+                    } catch (e) {
+                        console.error("Error saving to localStorage:", e);
+                        showAlert("Error: Could not save device list. Storage may be full.", "Error");
                     }
                 }
 
-                // Strategy 3: Odd numbers
-                for (let i = 1; i <= 255; i += 2) {
-                    if (!usedOctets.has(i)) {
-                        return `${prefix}${i}`;
+                // --- IP GENERATION ---
+
+                function generateIP(colocation, type) {
+                    const baseIp = getIpBase(colocation, type);
+                    if (!baseIp) return null;
+
+                    const prefix = `${baseIp}.`;
+
+                    // Find all octets used by devices in the *same* subnet
+                    const usedOctets = new Set(allDevices.filter((d) => d.ip && d.ip.startsWith(prefix)).map((d) => parseInt(d.ip.split(".")[3], 10)));
+
+                    // Add reserved octets
+                    EXCLUDED_OCTETS.forEach((octet) => usedOctets.add(octet));
+
+                    // Strategy 1: Increments of 8
+                    for (let i = 8; i <= 256; i += 8) {
+                        if (i > 255) i = 255; // Cap at 255
+                        if (!usedOctets.has(i)) {
+                            return `${prefix}${i}`;
+                        }
+                        if (i === 255) break;
                     }
-                }
-                
-                // Strategy 4: Fallback (find highest and increment)
-                let highestOctet = 0;
-                usedOctets.forEach(octet => {
-                    if (octet > highestOctet) highestOctet = octet;
-                });
-                if (highestOctet < 255) {
-                    return `${prefix}${highestOctet + 1}`;
+
+                    // Strategy 2: Even numbers
+                    for (let i = 2; i <= 254; i += 2) {
+                        if (!usedOctets.has(i)) {
+                            return `${prefix}${i}`;
+                        }
+                    }
+
+                    // Strategy 3: Odd numbers
+                    for (let i = 1; i <= 255; i += 2) {
+                        if (!usedOctets.has(i)) {
+                            return `${prefix}${i}`;
+                        }
+                    }
+
+                    // Strategy 4: Fallback (find highest and increment)
+                    let highestOctet = 0;
+                    usedOctets.forEach((octet) => {
+                        if (octet > highestOctet) highestOctet = octet;
+                    });
+                    if (highestOctet < 255) {
+                        return `${prefix}${highestOctet + 1}`;
+                    }
+
+                    // Subnet is full
+                    return null;
                 }
 
-                // Subnet is full
-                return null;
-            }
-            
-            function getIpBase(colocation, type) {
-                const octet2 = ipScheme.colocations[colocation];
-                const octet3 = ipScheme.types[type];
-                
-                if (octet2 && octet3) {
-                    return `${IP_FIRST_OCTET}.${octet2}.${octet3}`;
+                function getIpBase(colocation, type) {
+                    const octet2 = ipScheme.colocations[colocation];
+                    const octet3 = ipScheme.types[type];
+
+                    if (octet2 && octet3) {
+                        return `${IP_FIRST_OCTET}.${octet2}.${octet3}`;
+                    }
+                    return null;
                 }
-                return null;
-            }
-            
-            function validateIP(ip, colocation, type, deviceId) {
-                // Check format (simple regex for 4 octets 0-255)
-                const ipRegex = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
-                if (!ipRegex.test(ip)) {
-                    return { valid: false, message: "Invalid IP format. Must be X.X.X.X (0-255)." };
+
+                function validateIP(ip, colocation, type, deviceId) {
+                    const ipParts = ip.split(".");
+                    if (ipParts.length !== 4) {
+                        return { valid: false, message: "Invalid IP format. Must be [PREFIX].X.X.X" };
+                    }
+
+                    const firstOctet = ipParts[0];
+                    const restOfIp = ipParts.slice(1).join(".");
+
+                    // Regex to validate only the last 3 octets
+                    const ipRegexRest = /^(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$/;
+                    if (!ipRegexRest.test(restOfIp)) {
+                        return { valid: false, message: "Invalid IP format for octets 2-4. Must be (0-255)." };
+                    }
+
+                    // Check scheme consistency
+                    const octet2 = ipScheme.colocations[colocation];
+                    const octet3 = ipScheme.types[type];
+                    const expectedPrefixPart = `.${octet2}.${octet3}`; // e.g., ".64.123"
+
+                    // const ipParts = ip.split('.'); // Already defined
+                    // const firstOctet = ipParts[0]; // Already defined
+                    const actualPrefixPart = `.${ipParts[1]}.${ipParts[2]}`;
+
+                    // Check if the first octet matches the configured prefix
+                    if (firstOctet !== IP_FIRST_OCTET) {
+                        return { valid: false, message: `Invalid first octet. Must be "${IP_FIRST_OCTET}".` };
+                    }
+
+                    // Check if the rest of the prefix matches the scheme
+                    if (actualPrefixPart !== expectedPrefixPart) {
+                        const expectedBase = `${IP_FIRST_OCTET}${expectedPrefixPart}`; // This shows the *generated* expectation
+                        return { valid: false, message: `IP prefix (...${actualPrefixPart}) does not match scheme (...${expectedPrefixPart}) for selected Colocation and Type.` };
+                    }
+
+                    // Check for conflicts
+                    const conflict = allDevices.find((d) => d.ip === ip && d.id !== deviceId);
+                    if (conflict) {
+                        return { valid: false, message: `IP address is already in use by "${conflict.label}".` };
+                    }
+
+                    // Check excluded
+                    const lastOctet = parseInt(ipParts[3], 10);
+                    if (EXCLUDED_OCTETS.includes(lastOctet) && (!isEditing || allDevices.find((d) => d.id === deviceId)?.ip !== ip)) {
+                        return { valid: false, message: `IP address is reserved. ${lastOctet} is in the excluded list.` };
+                    }
+
+                    return { valid: true };
                 }
-                
-                // Check scheme consistency
-                const baseIp = getIpBase(colocation, type);
-                const ipParts = ip.split('.');
-                const prefix = `${ipParts[0]}.${ipParts[1]}.${ipParts[2]}`;
-                
-                if (prefix !== baseIp) {
-                    return { valid: false, message: `IP prefix (${prefix}) does not match scheme (${baseIp}) for selected Colocation and Type.` };
-                }
-                
-                // Check for conflicts
-                const conflict = allDevices.find(d => d.ip === ip && d.id !== deviceId);
-                if (conflict) {
-                    return { valid: false, message: `IP address is already in use by "${conflict.label}".` };
-                }
-                
-                // Check excluded
-                const lastOctet = parseInt(ipParts[3], 10);
-                if (EXCLUDED_OCTETS.includes(lastOctet) && (!isEditing || allDevices.find(d => d.id === deviceId)?.ip !== ip)) {
-                    return { valid: false, message: `IP address is reserved. ${lastOctet} is in the excluded list.` };
-                }
-                
-                return { valid: true };
-            }
-            
-            function autoUpdateIP() {
-                // Only auto-generate IP if we are ADDING a new device.
-                // If editing, the user is in control.
-                if (isEditing) return;
-                
-                const colocation = colocationInput.value;
-                const type = typeInput.value;
-                
-                if (colocation && type) {
-                    const newIP = generateIP(colocation, type);
-                    if (newIP) {
-                        ipInput.value = newIP;
-                        ipInput.readOnly = false;
-                        ipHelper.textContent = "IP generated. You can edit the last number.";
+
+                function autoUpdateIP() {
+                    // Only auto-generate IP if we are ADDING a new device.
+                    // If editing, the user is in control.
+                    if (isEditing) return;
+
+                    const colocation = colocationInput.value;
+                    const type = typeInput.value;
+
+                    if (colocation && type) {
+                        const newIP = generateIP(colocation, type);
+                        if (newIP) {
+                            ipInput.value = newIP;
+                            ipInput.readOnly = false;
+                            ipHelper.textContent = "IP generated. You can edit the last number.";
+                        } else {
+                            ipInput.value = "";
+                            ipInput.readOnly = true;
+                            ipHelper.textContent = "This subnet is full. Cannot generate IP.";
+                        }
                     } else {
                         ipInput.value = "";
                         ipInput.readOnly = true;
-                        ipHelper.textContent = "This subnet is full. Cannot generate IP.";
+                        ipHelper.textContent = "Select Colocation and Type to generate an IP.";
                     }
-                } else {
-                    ipInput.value = "";
-                    ipInput.readOnly = true;
-                    ipHelper.textContent = "Select Colocation and Type to generate an IP.";
                 }
-            }
 
+                // --- UI & RENDERING ---
 
-            // --- UI & RENDERING ---
-
-            function renderTable() {
-                // 1. Filter
-                filteredDevices = allDevices.filter(device => {
-                    const search = currentSearch.toLowerCase();
-                    return (
-                        (device.label?.toLowerCase() || '').includes(search) ||
-                        (device.mac?.toLowerCase() || '').includes(search) ||
-                        (device.colocation?.toLowerCase() || '').includes(search) ||
-                        (device.type?.toLowerCase() || '').includes(search) ||
-                        (device.ip?.toLowerCase() || '').includes(search)
-                    );
-                });
-
-                // 2. Sort
-                if (currentSort.column !== 'custom') { // Only sort if NOT on custom order
-                    filteredDevices.sort((a, b) => {
-                        let valA = a[currentSort.column] || '';
-                        let valB = b[currentSort.column] || '';
-
-                        if (typeof valA === 'string') valA = valA.toLowerCase();
-                        if (typeof valB === 'string') valB = valB.toLowerCase();
-                        
-                        if (currentSort.column === 'ip') {
-                            valA = valA.split('.').map(num => parseInt(num, 10)).reduce((acc, val, i) => acc + val * Math.pow(256, 3 - i), 0);
-                            valB = valB.split('.').map(num => parseInt(num, 10)).reduce((acc, val, i) => acc + val * Math.pow(256, 3 - i), 0);
-                        }
-
-                        if (valA < valB) return currentSort.direction === 'asc' ? -1 : 1;
-                        if (valA > valB) return currentSort.direction === 'asc' ? 1 : -1;
-                        return 0;
+                function renderTable() {
+                    // 1. Filter
+                    filteredDevices = allDevices.filter((device) => {
+                        const search = currentSearch.toLowerCase();
+                        return (
+                            (device.label?.toLowerCase() || "").includes(search) ||
+                            (device.mac?.toLowerCase() || "").includes(search) ||
+                            (device.colocation?.toLowerCase() || "").includes(search) ||
+                            (device.type?.toLowerCase() || "").includes(search) ||
+                            (device.ip?.toLowerCase() || "").includes(search)
+                        );
                     });
-                }
-                // If currentSort.column is 'custom', we don't sort.
-                // We just use the order from the filtered `allDevices` array.
 
-                // 3. Render
-                tableBody.innerHTML = ''; // Clear existing rows
-                
-                if (filteredDevices.length === 0) {
-                    noDevicesRow.classList.remove('hidden');
-                } else {
-                    noDevicesRow.classList.add('hidden');
-                    filteredDevices.forEach(device => {
-                        const row = document.createElement('tr');
-                        row.className = 'hover:bg-gray-700 transition duration-150';
-                        row.setAttribute('draggable', 'true'); // Make row draggable
-                        row.setAttribute('data-id', device.id); // Set ID for drag/drop
-                        row.innerHTML = `
+                    // 2. Sort
+                    if (currentSort.column !== "custom") {
+                        // Only sort if NOT on custom order
+                        filteredDevices.sort((a, b) => {
+                            let valA = a[currentSort.column] || "";
+                            let valB = b[currentSort.column] || "";
+
+                            if (typeof valA === "string") valA = valA.toLowerCase();
+                            if (typeof valB === "string") valB = valB.toLowerCase();
+
+                            if (currentSort.column === "ip") {
+                                valA = valA
+                                    .split(".")
+                                    .map((num) => parseInt(num, 10))
+                                    .reduce((acc, val, i) => acc + val * Math.pow(256, 3 - i), 0);
+                                valB = valB
+                                    .split(".")
+                                    .map((num) => parseInt(num, 10))
+                                    .reduce((acc, val, i) => acc + val * Math.pow(256, 3 - i), 0);
+                            }
+
+                            if (valA < valB) return currentSort.direction === "asc" ? -1 : 1;
+                            if (valA > valB) return currentSort.direction === "asc" ? 1 : -1;
+                            return 0;
+                        });
+                    }
+                    // If currentSort.column is 'custom', we don't sort.
+                    // We just use the order from the filtered `allDevices` array.
+
+                    // 3. Render
+                    tableBody.innerHTML = ""; // Clear existing rows
+
+                    if (filteredDevices.length === 0) {
+                        noDevicesRow.classList.remove("hidden");
+                    } else {
+                        noDevicesRow.classList.add("hidden");
+                        filteredDevices.forEach((device) => {
+                            const row = document.createElement("tr");
+                            row.className = "hover:bg-gray-700 transition duration-150";
+                            row.setAttribute("draggable", "true"); // Make row draggable
+                            row.setAttribute("data-id", device.id); // Set ID for drag/drop
+                            row.innerHTML = `
                             <td class="p-4 text-center">
                                 <i data-feather="menu" class="drag-handle inline-block w-5 h-5"></i>
                             </td>
                             <td class="p-4">${device.label}</td>
-                            <td class="p-4 font-mono text-sm">${device.mac || 'N/A'}</td>
+                            <td class="p-4 font-mono text-sm">${device.mac || "N/A"}</td>
                             <td class="p-4">${device.colocation}</td>
                             <td class="p-4">${device.type}</td>
                             <td class="p-4 font-mono text-sm">
@@ -582,501 +610,490 @@
                                 </div>
                             </td>
                         `;
-                        tableBody.appendChild(row);
-                    });
-                }
-                
-                // Render icons (Optimization: call once after all rows are added)
-                feather.replace();
-            }
+                            tableBody.appendChild(row);
+                        });
+                    }
 
-            function handleSort(column) {
-                if (currentSort.column === column) {
-                    // Cycle through asc, desc, custom
-                    if (currentSort.direction === 'asc') {
-                        currentSort.direction = 'desc';
+                    // Render icons (Optimization: call once after all rows are added)
+                    feather.replace();
+                }
+
+                function handleSort(column) {
+                    if (currentSort.column === column) {
+                        // Cycle through asc, desc, custom
+                        if (currentSort.direction === "asc") {
+                            currentSort.direction = "desc";
+                        } else {
+                            currentSort.column = "custom"; // Third click resets to custom order
+                            currentSort.direction = "asc";
+                        }
                     } else {
-                        currentSort.column = 'custom'; // Third click resets to custom order
-                        currentSort.direction = 'asc';
+                        currentSort.column = column;
+                        currentSort.direction = "asc";
                     }
-                } else {
-                    currentSort.column = column;
-                    currentSort.direction = 'asc';
+
+                    document.querySelectorAll(".sortable-header").forEach((header) => {
+                        header.classList.remove("asc", "desc");
+                        if (header.dataset.sort === currentSort.column) {
+                            header.classList.add(currentSort.direction);
+                        }
+                    });
+                    renderTable();
                 }
 
-                document.querySelectorAll('.sortable-header').forEach(header => {
-                    header.classList.remove('asc', 'desc');
-                    if (header.dataset.sort === currentSort.column) {
-                        header.classList.add(currentSort.direction);
-                    }
-                });
-                renderTable();
-            }
-            
-            function openAddModal() {
-                isEditing = false;
-                deviceForm.reset();
-                deviceIdInput.value = '';
-                modalTitle.textContent = "Add New Device";
-                modalSaveBtn.textContent = "Add Device";
-                ipInput.readOnly = true; // Read-only until deps are selected
-                ipHelper.textContent = "Select Colocation and Type to generate an IP.";
-                ipInput.required = true; // It's required
-                
-                modal.classList.add('open');
-                modalBackdrop.classList.add('open');
-            }
-            
-            function openEditModal(deviceId) {
-                isEditing = true;
-                const device = allDevices.find(d => d.id === deviceId);
-                if (!device) return;
-                
-                deviceForm.reset();
-                modalTitle.textContent = "Edit Device";
-                modalSaveBtn.textContent = "Save Changes";
-                
-                deviceIdInput.value = device.id;
-                labelInput.value = device.label;
-                macInput.value = device.mac || '';
-                colocationInput.value = device.colocation;
-                typeInput.value = device.type;
-                ipInput.value = device.ip;
-                
-                ipInput.readOnly = false; // Always editable on edit
-                ipHelper.textContent = "You can edit the last octet. Changing Colocation/Type will require a new IP.";
-                ipInput.required = true; // It's required
-                
-                modal.classList.add('open');
-                modalBackdrop.classList.add('open');
-            }
-            
-            function closeDeviceModal() {
-                modal.classList.remove('open');
-                modalBackdrop.classList.remove('open');
-            }
-            
-            
-            // --- EVENT HANDLERS ---
-            
-            async function handleFormSubmit(e) {
-                e.preventDefault();
-                
-                const deviceData = {
-                    id: deviceIdInput.value || crypto.randomUUID(),
-                    label: labelInput.value.trim(),
-                    mac: macInput.value.trim().toUpperCase(),
-                    colocation: colocationInput.value,
-                    type: typeInput.value,
-                    ip: ipInput.value.trim()
-                };
-                
-                // Validate IP
-                const validation = validateIP(deviceData.ip, deviceData.colocation, deviceData.type, deviceData.id);
-                
-                if (!validation.valid) {
-                    const reGenerate = await showConfirm(
-                        `${validation.message} Would you like to generate a new valid IP for this device?`,
-                        "IP Validation Error"
-                    );
-                    
-                    if (reGenerate) {
-                        const newIP = generateIP(deviceData.colocation, deviceData.type);
-                        if (newIP) {
-                            deviceData.ip = newIP;
-                            ipInput.value = newIP;
-                            // Re-validate just in case (should pass)
-                            if (!validateIP(newIP, deviceData.colocation, deviceData.type, deviceData.id).valid) {
-                                showAlert("Failed to generate a valid IP. Subnet may be full.", "Error");
+                function openAddModal() {
+                    isEditing = false;
+                    deviceForm.reset();
+                    deviceIdInput.value = "";
+                    modalTitle.textContent = "Add New Device";
+                    modalSaveBtn.textContent = "Add Device";
+                    ipInput.readOnly = true; // Read-only until deps are selected
+                    ipHelper.textContent = "Select Colocation and Type to generate an IP.";
+                    ipInput.required = true; // It's required
+
+                    modal.classList.add("open");
+                    modalBackdrop.classList.add("open");
+                }
+
+                function openEditModal(deviceId) {
+                    isEditing = true;
+                    const device = allDevices.find((d) => d.id === deviceId);
+                    if (!device) return;
+
+                    deviceForm.reset();
+                    modalTitle.textContent = "Edit Device";
+                    modalSaveBtn.textContent = "Save Changes";
+
+                    deviceIdInput.value = device.id;
+                    labelInput.value = device.label;
+                    macInput.value = device.mac || "";
+                    colocationInput.value = device.colocation;
+                    typeInput.value = device.type;
+                    ipInput.value = device.ip;
+
+                    ipInput.readOnly = false; // Always editable on edit
+                    ipHelper.textContent = "You can edit the last octet. Changing Colocation/Type will require a new IP.";
+                    ipInput.required = true; // It's required
+
+                    modal.classList.add("open");
+                    modalBackdrop.classList.add("open");
+                }
+
+                function closeDeviceModal() {
+                    modal.classList.remove("open");
+                    modalBackdrop.classList.remove("open");
+                }
+
+                // --- EVENT HANDLERS ---
+
+                async function handleFormSubmit(e) {
+                    e.preventDefault();
+
+                    const deviceData = {
+                        id: deviceIdInput.value || crypto.randomUUID(),
+                        label: labelInput.value.trim().toUpperCase(),
+                        mac: macInput.value.trim().toUpperCase(),
+                        colocation: colocationInput.value,
+                        type: typeInput.value,
+                        ip: ipInput.value.trim(),
+                    };
+
+                    // Validate IP
+                    const validation = validateIP(deviceData.ip, deviceData.colocation, deviceData.type, deviceData.id);
+
+                    if (!validation.valid) {
+                        const reGenerate = await showConfirm(`${validation.message} Would you like to generate a new valid IP for this device?`, "IP Validation Error");
+
+                        if (reGenerate) {
+                            const newIP = generateIP(deviceData.colocation, deviceData.type);
+                            if (newIP) {
+                                deviceData.ip = newIP;
+                                ipInput.value = newIP;
+                                // Re-validate just in case (should pass)
+                                if (!validateIP(newIP, deviceData.colocation, deviceData.type, deviceData.id).valid) {
+                                    showAlert("Failed to generate a valid IP. Subnet may be full.", "Error");
+                                    return;
+                                }
+                            } else {
+                                showAlert("Could not generate a new IP. The subnet appears to be full.", "Error");
                                 return;
                             }
                         } else {
-                            showAlert("Could not generate a new IP. The subnet appears to be full.", "Error");
+                            // User chose not to re-generate, so just stop
                             return;
                         }
-                    } else {
-                        // User chose not to re-generate, so just stop
-                        return;
                     }
-                }
-                
-                // Save
-                if (isEditing) {
-                    // Update existing
-                    const index = allDevices.findIndex(d => d.id === deviceData.id);
-                    if (index > -1) {
-                        allDevices[index] = deviceData;
-                    }
-                } else {
-                    // Add new
-                    allDevices.push(deviceData);
-                }
-                
-                // Save to localStorage, re-render, and close modal
-                saveDevices();
-                renderTable(); // Will respect current sort/search
-                closeDeviceModal();
-                showAlert(`Device "${deviceData.label}" has been ${isEditing ? 'updated' : 'added'}.`, "Success");
-            }
-            
-            // Handle clicks on the table body (Event Delegation)
-            function handleTableClick(e) {
-                const target = e.target;
-                
-                // Find the closest action button or IP address
-                const editButton = target.closest('.action-edit');
-                const deleteButton = target.closest('.action-delete');
-                const ipSpan = target.closest('.ip-address');
-                
-                if (editButton) {
-                    e.preventDefault();
-                    openEditModal(editButton.dataset.id);
-                    return;
-                }
-                
-                if (deleteButton) {
-                    e.preventDefault();
-                    handleDelete(deleteButton.dataset.id);
-                    return;
-                }
-                
-                if (ipSpan) {
-                    e.preventDefault();
-                    copyToClipboard(ipSpan.textContent.trim());
-                    return;
-                }
-            }
 
-            async function handleDelete(id) {
-                const device = allDevices.find(d => d.id === id);
-                if (!device) return;
-
-                const confirmed = await showConfirm(
-                    `Are you sure you want to delete "${device.label}"? This action cannot be undone.`,
-                    "Delete Device"
-                );
-
-                if (confirmed) {
-                    allDevices = allDevices.filter(d => d.id !== id);
-                    saveDevices();
-                    renderTable();
-                    showAlert(`Device "${device.label}" has been deleted.`, "Success");
-                }
-            }
-
-            // --- CLICK TO COPY ---
-            
-            function copyToClipboard(text) {
-                if (!navigator.clipboard) {
-                    // Fallback for older browsers
-                    try {
-                        const textArea = document.createElement('textarea');
-                        textArea.value = text;
-                        textArea.style.position = 'fixed'; // Avoid scrolling
-                        textArea.style.opacity = 0;
-                        document.body.appendChild(textArea);
-                        textArea.focus();
-                        textArea.select();
-                        document.execCommand('copy');
-                        document.body.removeChild(textArea);
-                        showAlert(`IP "${text}" copied to clipboard (fallback).`, "Copied!");
-                    } catch (err) {
-                        showAlert("Failed to copy IP address.", "Error");
-                    }
-                    return;
-                }
-                
-                navigator.clipboard.writeText(text).then(() => {
-                    showAlert(`IP "${text}" copied to clipboard.`, "Copied!");
-                }).catch(err => {
-                    console.error('Failed to copy text: ', err);
-                    showAlert("Failed to copy IP address.", "Error");
-                });
-            }
-
-            // --- DRAG & DROP REORDERING ---
-
-            function handleDragStart(e) {
-                const targetRow = e.target.closest('tr');
-                if (!targetRow) {
-                    e.preventDefault();
-                    return;
-                }
-                draggedRow = targetRow;
-                e.dataTransfer.effectAllowed = 'move';
-                e.dataTransfer.setData('text/plain', draggedRow.dataset.id);
-                // Use a timeout to allow the browser to render the drag image
-                setTimeout(() => {
-                    draggedRow.classList.add('dragging');
-                }, 0);
-            }
-
-            function handleDragOver(e) {
-                e.preventDefault();
-                e.dataTransfer.dropEffect = 'move';
-                
-                const targetRow = e.target.closest('tr');
-                if (targetRow && targetRow !== draggedRow) {
-                    // Remove from all others
-                    document.querySelectorAll('#device-table-body tr').forEach(row => {
-                        row.classList.remove('drag-over');
-                    });
-                    targetRow.classList.add('drag-over');
-                }
-            }
-
-            function handleDragLeave(e) {
-                const targetRow = e.target.closest('tr');
-                if (targetRow) {
-                    targetRow.classList.remove('drag-over');
-                }
-            }
-            
-            function handleDrop(e) {
-                e.preventDefault();
-                
-                const targetRow = e.target.closest('tr');
-                if (!targetRow || !draggedRow || targetRow === draggedRow) {
-                    cleanupDrag();
-                    return;
-                }
-                
-                const draggedId = draggedRow.dataset.id;
-                const targetId = targetRow.dataset.id;
-                
-                // Find indices in the master allDevices array
-                const draggedIndex = allDevices.findIndex(d => d.id === draggedId);
-                const targetIndex = allDevices.findIndex(d => d.id === targetId);
-                
-                if (draggedIndex === -1 || targetIndex === -1) {
-                    cleanupDrag();
-                    return;
-                }
-
-                // Re-order the master array
-                const [draggedDevice] = allDevices.splice(draggedIndex, 1);
-                allDevices.splice(targetIndex, 0, draggedDevice);
-                
-                // Set sort mode to custom
-                currentSort.column = 'custom';
-                currentSort.direction = 'asc';
-                document.querySelectorAll('.sortable-header').forEach(header => {
-                    header.classList.remove('asc', 'desc');
-                });
-                
-                // Save and re-render
-                saveDevices();
-                renderTable(); // Will now render in the new custom order
-                
-                cleanupDrag();
-            }
-
-            function handleDragEnd() {
-                cleanupDrag();
-            }
-
-            function cleanupDrag() {
-                if (draggedRow) {
-                    draggedRow.classList.remove('dragging');
-                }
-                document.querySelectorAll('#device-table-body tr').forEach(row => {
-                    row.classList.remove('drag-over');
-                });
-                draggedRow = null;
-            }
-
-            // --- IMPORT / EXPORT ---
-            
-            function handleExport() {
-                if (allDevices.length === 0) {
-                    showAlert("There are no devices to export.", "Export Empty");
-                    return;
-                }
-                
-                // Create a grouped object
-                const groupedDevices = {};
-                allDevices.forEach(device => {
-                    // Strip internal 'id' but keep colocation for structure
-                    const { id, ...deviceData } = device; 
-                    
-                    if (!groupedDevices[device.colocation]) {
-                        groupedDevices[device.colocation] = [];
-                    }
-                    
-                    // Remove colocation from the inner object since it's the key
-                    delete deviceData.colocation;
-                    groupedDevices[device.colocation].push(deviceData);
-                });
-                
-                const dataStr = JSON.stringify(groupedDevices, null, 2);
-                const blob = new Blob([dataStr], { type: "application/json" });
-                const url = URL.createObjectURL(blob);
-                
-                const a = document.createElement('a');
-                a.href = url;
-                a.download = `network_devices_backup_${new Date().toISOString().split('T')[0]}.json`;
-                document.body.appendChild(a);
-                a.click();
-                document.body.removeChild(a);
-                URL.revokeObjectURL(url);
-                
-                showAlert("Device list exported successfully.", "Exported");
-            }
-
-            function handleImport(e) {
-                const file = e.target.files[0];
-                if (!file) return;
-
-                const reader = new FileReader();
-                reader.onload = async (event) => {
-                    let importedDevices = [];
-                    try {
-                        const rawData = JSON.parse(event.target.result);
-
-                        if (Array.isArray(rawData)) {
-                            // --- Format 1: Flat Array (Old Format) ---
-                            console.log("Importing old flat-array format.");
-                            importedDevices = rawData;
-                            // Basic validation for old format
-                            if (importedDevices.length > 0) {
-                                const item = importedDevices[0];
-                                if (item.label === undefined || item.colocation === undefined || item.type === undefined || item.ip === undefined) {
-                                    throw new Error("Imported flat file is missing required fields (label, colocation, type, ip).");
-                                }
-                            }
-                        } else if (typeof rawData === 'object' && rawData !== null) {
-                            // --- Format 2: Grouped Object (New Format) ---
-                            console.log("Importing new grouped-object format.");
-                            importedDevices = []; // Reset and build
-                            for (const colocation in rawData) {
-                                if (Object.hasOwnProperty.call(rawData, colocation)) {
-                                    const devicesInGroup = rawData[colocation];
-                                    if (!Array.isArray(devicesInGroup)) {
-                                        throw new Error(`Invalid format: key "${colocation}" in grouped data is not an array.`);
-                                    }
-                                    
-                                    devicesInGroup.forEach((device, index) => {
-                                        // Basic validation for new format
-                                        if (device.label === undefined || device.type === undefined || device.ip === undefined) {
-                                            throw new Error(`Device at index ${index} in group "${colocation}" is missing required fields (label, type, ip).`);
-                                        }
-                                        // Re-construct the full device object
-                                        importedDevices.push({
-                                            ...device,
-                                            colocation: colocation // Add the colocation back in
-                                        });
-                                    });
-                                }
-                            }
-                        } else {
-                            throw new Error("Import file is not a valid device array or grouped device object.");
+                    // Save
+                    if (isEditing) {
+                        // Update existing
+                        const index = allDevices.findIndex((d) => d.id === deviceData.id);
+                        if (index > -1) {
+                            allDevices[index] = deviceData;
                         }
+                    } else {
+                        // Add new
+                        allDevices.push(deviceData);
+                    }
 
-                    } catch (error) {
-                        console.error("Import error:", error);
-                        showAlert(`Failed to read import file. Error: ${error.message}`, "Import Error");
-                        e.target.value = null;
+                    // Save to localStorage, re-render, and close modal
+                    saveDevices();
+                    renderTable(); // Will respect current sort/search
+                    closeDeviceModal();
+                    showAlert(`Device "${deviceData.label}" has been ${isEditing ? "updated" : "added"}.`, "Success");
+                }
+
+                // Handle clicks on the table body (Event Delegation)
+                function handleTableClick(e) {
+                    const target = e.target;
+
+                    // Find the closest action button or IP address
+                    const editButton = target.closest(".action-edit");
+                    const deleteButton = target.closest(".action-delete");
+                    const ipSpan = target.closest(".ip-address");
+
+                    if (editButton) {
+                        e.preventDefault();
+                        openEditModal(editButton.dataset.id);
                         return;
                     }
-                    
-                    const confirmed = await showConfirm(
-                        `This will ERASE all ${allDevices.length} current devices and replace them with ${importedDevices.length} devices from the file. Are you sure?`,
-                        "Confirm Import & Replace"
-                    );
+
+                    if (deleteButton) {
+                        e.preventDefault();
+                        handleDelete(deleteButton.dataset.id);
+                        return;
+                    }
+
+                    if (ipSpan) {
+                        e.preventDefault();
+                        copyToClipboard(ipSpan.textContent.trim());
+                        return;
+                    }
+                }
+
+                async function handleDelete(id) {
+                    const device = allDevices.find((d) => d.id === id);
+                    if (!device) return;
+
+                    const confirmed = await showConfirm(`Are you sure you want to delete "${device.label}"? This action cannot be undone.`, "Delete Device");
 
                     if (confirmed) {
-                        replaceAllDevices(importedDevices);
+                        allDevices = allDevices.filter((d) => d.id !== id);
+                        saveDevices();
+                        renderTable();
+                        showAlert(`Device "${device.label}" has been deleted.`, "Success");
                     }
-                    e.target.value = null;
-                };
-                reader.readAsText(file);
-            }
-
-            function replaceAllDevices(devicesToImport) {
-                // Assign unique IDs to all imported devices
-                allDevices = devicesToImport.map(device => ({
-                    ...device,
-                    id: crypto.randomUUID(), // Ensure all imported devices get a new ID
-                    mac: device.mac || '' // Ensure mac is at least an empty string
-                }));
-                
-                // Reset search and sort
-                currentSearch = '';
-                searchInput.value = '';
-                currentSort.column = 'custom';
-                currentSort.direction = 'asc';
-                document.querySelectorAll('.sortable-header').forEach(header => {
-                    header.classList.remove('asc', 'desc');
-                });
-                
-                saveDevices();
-                renderTable();
-                showAlert(`Successfully imported ${allDevices.length} devices.`, "Import Complete");
-            }
-            
-
-            // --- UTILITIES ---
-            
-            function showAlert(message, title = "Alert", type = "Success") {
-                const alertBox = $('#alert-box');
-                $('#alert-message').textContent = message;
-                $('#alert-title').textContent = title;
-                
-                // Set color based on type
-                alertBox.classList.remove('bg-green-600', 'bg-red-600', 'bg-blue-600', 'bg-yellow-600');
-                if (type === "Success") {
-                    alertBox.classList.add('bg-green-600');
-                } else if (type === "Error") {
-                    alertBox.classList.add('bg-red-600');
-                } else if (type === "Copied!") {
-                    alertBox.classList.add('bg-blue-600');
-                } else {
-                    alertBox.classList.add('bg-yellow-600');
                 }
-                
-                // Show alert
-                alertBox.classList.add('show');
-                
-                // Clear previous timeout if one exists
-                if (alertTimeout) {
-                    clearTimeout(alertTimeout);
-                }
-                
-                // Hide after 3 seconds
-                alertTimeout = setTimeout(() => {
-                    alertBox.classList.remove('show');
-                }, 3000);
-            }
-            
-            function showConfirm(message, title = "Are you sure?") {
-                // Set modal content
-                $('#confirm-title').textContent = title;
-                $('#confirm-message').textContent = message;
-                
-                // Show modal
-                confirmModal.classList.add('open');
-                confirmBackdrop.classList.add('open');
-                
-                // Return a promise that resolves when the user clicks a button
-                return new Promise((resolve) => {
-                    confirmResolve = resolve; // Store the resolve function
-                });
-            }
-            
-            function handleConfirm(result) {
-                confirmModal.classList.remove('open');
-                confirmBackdrop.classList.remove('open');
-                if (confirmResolve) {
-                    confirmResolve(result); // Resolve the promise
-                    confirmResolve = null; // Clear
-                }
-            }
 
-            // --- START APP ---
-            initializeApp();
-            
-        });
-    </script>
-</body>
+                // --- CLICK TO COPY ---
+
+                function copyToClipboard(text) {
+                    if (!navigator.clipboard) {
+                        // Fallback for older browsers
+                        try {
+                            const textArea = document.createElement("textarea");
+                            textArea.value = text;
+                            textArea.style.position = "fixed"; // Avoid scrolling
+                            textArea.style.opacity = 0;
+                            document.body.appendChild(textArea);
+                            textArea.focus();
+                            textArea.select();
+                            document.execCommand("copy");
+                            document.body.removeChild(textArea);
+                            showAlert(`IP "${text}" copied to clipboard (fallback).`, "Copied!");
+                        } catch (err) {
+                            showAlert("Failed to copy IP address.", "Error");
+                        }
+                        return;
+                    }
+
+                    navigator.clipboard
+                        .writeText(text)
+                        .then(() => {
+                            showAlert(`IP "${text}" copied to clipboard.`, "Copied!");
+                        })
+                        .catch((err) => {
+                            console.error("Failed to copy text: ", err);
+                            showAlert("Failed to copy IP address.", "Error");
+                        });
+                }
+
+                // --- DRAG & DROP REORDERING ---
+
+                function handleDragStart(e) {
+                    const targetRow = e.target.closest("tr");
+                    if (!targetRow) {
+                        e.preventDefault();
+                        return;
+                    }
+                    draggedRow = targetRow;
+                    e.dataTransfer.effectAllowed = "move";
+                    e.dataTransfer.setData("text/plain", draggedRow.dataset.id);
+                    // Use a timeout to allow the browser to render the drag image
+                    setTimeout(() => {
+                        draggedRow.classList.add("dragging");
+                    }, 0);
+                }
+
+                function handleDragOver(e) {
+                    e.preventDefault();
+                    e.dataTransfer.dropEffect = "move";
+
+                    const targetRow = e.target.closest("tr");
+                    if (targetRow && targetRow !== draggedRow) {
+                        // Remove from all others
+                        document.querySelectorAll("#device-table-body tr").forEach((row) => {
+                            row.classList.remove("drag-over");
+                        });
+                        targetRow.classList.add("drag-over");
+                    }
+                }
+
+                function handleDragLeave(e) {
+                    const targetRow = e.target.closest("tr");
+                    if (targetRow) {
+                        targetRow.classList.remove("drag-over");
+                    }
+                }
+
+                function handleDrop(e) {
+                    e.preventDefault();
+
+                    const targetRow = e.target.closest("tr");
+                    if (!targetRow || !draggedRow || targetRow === draggedRow) {
+                        cleanupDrag();
+                        return;
+                    }
+
+                    const draggedId = draggedRow.dataset.id;
+                    const targetId = targetRow.dataset.id;
+
+                    // Find indices in the master allDevices array
+                    const draggedIndex = allDevices.findIndex((d) => d.id === draggedId);
+                    const targetIndex = allDevices.findIndex((d) => d.id === targetId);
+
+                    if (draggedIndex === -1 || targetIndex === -1) {
+                        cleanupDrag();
+                        return;
+                    }
+
+                    // Re-order the master array
+                    const [draggedDevice] = allDevices.splice(draggedIndex, 1);
+                    allDevices.splice(targetIndex, 0, draggedDevice);
+
+                    // Set sort mode to custom
+                    currentSort.column = "custom";
+                    currentSort.direction = "asc";
+                    document.querySelectorAll(".sortable-header").forEach((header) => {
+                        header.classList.remove("asc", "desc");
+                    });
+
+                    // Save and re-render
+                    saveDevices();
+                    renderTable(); // Will now render in the new custom order
+
+                    cleanupDrag();
+                }
+
+                function handleDragEnd() {
+                    cleanupDrag();
+                }
+
+                function cleanupDrag() {
+                    if (draggedRow) {
+                        draggedRow.classList.remove("dragging");
+                    }
+                    document.querySelectorAll("#device-table-body tr").forEach((row) => {
+                        row.classList.remove("drag-over");
+                    });
+                    draggedRow = null;
+                }
+
+                // --- IMPORT / EXPORT ---
+
+                function handleExport() {
+                    if (allDevices.length === 0) {
+                        showAlert("There are no devices to export.", "Export Empty");
+                        return;
+                    }
+
+                    // Create a grouped object
+                    const groupedDevices = {};
+                    allDevices.forEach((device) => {
+                        // Strip internal 'id' but keep colocation for structure
+                        const { id, ...deviceData } = device;
+
+                        if (!groupedDevices[device.colocation]) {
+                            groupedDevices[device.colocation] = [];
+                        }
+
+                        // Remove colocation from the inner object since it's the key
+                        delete deviceData.colocation;
+                        groupedDevices[device.colocation].push(deviceData);
+                    });
+
+                    const dataStr = JSON.stringify(groupedDevices, null, 2);
+                    const blob = new Blob([dataStr], { type: "application/json" });
+                    const url = URL.createObjectURL(blob);
+
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `network_devices_backup_${new Date().toISOString().split("T")[0]}.json`;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+
+                    showAlert("Device list exported successfully.", "Exported");
+                }
+
+                function handleImport(e) {
+                    const file = e.target.files[0];
+                    if (!file) return;
+
+                    const reader = new FileReader();
+                    reader.onload = async (event) => {
+                        let importedDevices = [];
+                        try {
+                            const rawData = JSON.parse(event.target.result);
+
+                            if (Array.isArray(rawData)) {
+                                // --- Format 1: Flat Array (Old Format) ---
+                                console.log("Importing old flat-array format.");
+                                importedDevices = rawData;
+                                // Basic validation for old format
+                                if (importedDevices.length > 0) {
+                                    const item = importedDevices[0];
+                                    if (item.label === undefined || item.colocation === undefined || item.type === undefined || item.ip === undefined) {
+                                        throw new Error("Imported flat file is missing required fields (label, colocation, type, ip).");
+                                    }
+                                }
+                            } else if (typeof rawData === "object" && rawData !== null) {
+                                // --- Format 2: Grouped Object (New Format) ---
+                                console.log("Importing new grouped-object format.");
+                                importedDevices = []; // Reset and build
+                                for (const colocation in rawData) {
+                                    if (Object.hasOwnProperty.call(rawData, colocation)) {
+                                        const devicesInGroup = rawData[colocation];
+                                        if (!Array.isArray(devicesInGroup)) {
+                                            throw new Error(`Invalid format: key "${colocation}" in grouped data is not an array.`);
+                                        }
+
+                                        devicesInGroup.forEach((device, index) => {
+                                            // Basic validation for new format
+                                            if (device.label === undefined || device.type === undefined || device.ip === undefined) {
+                                                throw new Error(`Device at index ${index} in group "${colocation}" is missing required fields (label, type, ip).`);
+                                            }
+                                            // Re-construct the full device object
+                                            importedDevices.push({
+                                                ...device,
+                                                colocation: colocation, // Add the colocation back in
+                                            });
+                                        });
+                                    }
+                                }
+                            } else {
+                                throw new Error("Import file is not a valid device array or grouped device object.");
+                            }
+                        } catch (error) {
+                            console.error("Import error:", error);
+                            showAlert(`Failed to read import file. Error: ${error.message}`, "Import Error");
+                            e.target.value = null;
+                            return;
+                        }
+
+                        const confirmed = await showConfirm(`This will ERASE all ${allDevices.length} current devices and replace them with ${importedDevices.length} devices from the file. Are you sure?`, "Confirm Import & Replace");
+
+                        if (confirmed) {
+                            replaceAllDevices(importedDevices);
+                        }
+                        e.target.value = null;
+                    };
+                    reader.readAsText(file);
+                }
+
+                function replaceAllDevices(devicesToImport) {
+                    // Assign unique IDs to all imported devices
+                    allDevices = devicesToImport.map((device) => ({
+                        ...device,
+                        id: crypto.randomUUID(), // Ensure all imported devices get a new ID
+                        mac: device.mac || "", // Ensure mac is at least an empty string
+                    }));
+
+                    // Reset search and sort
+                    currentSearch = "";
+                    searchInput.value = "";
+                    currentSort.column = "custom";
+                    currentSort.direction = "asc";
+                    document.querySelectorAll(".sortable-header").forEach((header) => {
+                        header.classList.remove("asc", "desc");
+                    });
+
+                    saveDevices();
+                    renderTable();
+                    showAlert(`Successfully imported ${allDevices.length} devices.`, "Import Complete");
+                }
+
+                // --- UTILITIES ---
+
+                function showAlert(message, title = "Alert", type = "Success") {
+                    const alertBox = $("#alert-box");
+                    $("#alert-message").textContent = message;
+                    $("#alert-title").textContent = title;
+
+                    // Set color based on type
+                    alertBox.classList.remove("bg-green-600", "bg-red-600", "bg-blue-600", "bg-yellow-600");
+                    if (type === "Success") {
+                        alertBox.classList.add("bg-green-600");
+                    } else if (type === "Error") {
+                        alertBox.classList.add("bg-red-600");
+                    } else if (type === "Copied!") {
+                        alertBox.classList.add("bg-blue-600");
+                    } else {
+                        alertBox.classList.add("bg-yellow-600");
+                    }
+
+                    // Show alert
+                    alertBox.classList.add("show");
+
+                    // Clear previous timeout if one exists
+                    if (alertTimeout) {
+                        clearTimeout(alertTimeout);
+                    }
+
+                    // Hide after 3 seconds
+                    alertTimeout = setTimeout(() => {
+                        alertBox.classList.remove("show");
+                    }, 3000);
+                }
+
+                function showConfirm(message, title = "Are you sure?") {
+                    // Set modal content
+                    $("#confirm-title").textContent = title;
+                    $("#confirm-message").textContent = message;
+
+                    // Show modal
+                    confirmModal.classList.add("open");
+                    confirmBackdrop.classList.add("open");
+
+                    // Return a promise that resolves when the user clicks a button
+                    return new Promise((resolve) => {
+                        confirmResolve = resolve; // Store the resolve function
+                    });
+                }
+
+                function handleConfirm(result) {
+                    confirmModal.classList.remove("open");
+                    confirmBackdrop.classList.remove("open");
+                    if (confirmResolve) {
+                        confirmResolve(result); // Resolve the promise
+                        confirmResolve = null; // Clear
+                    }
+                }
+
+                // --- START APP ---
+                initializeApp();
+            });
+        </script>
+    </body>
 </html>
-
