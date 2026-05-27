@@ -256,7 +256,7 @@
             
             const STORAGE_KEY = 'networkDevices';
             const IP_FIRST_OCTET = '10|100';
-            const EXCLUDED_OCTETS = [1, 37, 69]; // <-- ADDED: List of reserved last octets
+            const EXCLUDED_OCTETS = [0, 1, 37, 69]; // <-- ADDED: List of reserved last octets
 
             // App state
             let allDevices = []; // Full list from localStorage
@@ -871,8 +871,20 @@
                     return;
                 }
                 
-                const exportData = allDevices.map(({ id, ...device }) => device); // Strip internal IDs
-                const dataStr = JSON.stringify(exportData, null, 2);
+                // Create a grouped object
+                const groupedDevices = {};
+                allDevices.forEach(device => {
+                    // Strip internal 'id' and 'colocation' (since it's the key)
+                    const { id, colocation, ...deviceData } = device; 
+                    
+                    if (!groupedDevices[colocation]) {
+                        groupedDevices[colocation] = [];
+                    }
+                    
+                    groupedDevices[colocation].push(deviceData);
+                });
+                
+                const dataStr = JSON.stringify(groupedDevices, null, 2);
                 const blob = new Blob([dataStr], { type: "application/json" });
                 const url = URL.createObjectURL(blob);
                 
@@ -891,18 +903,49 @@
 
                 const reader = new FileReader();
                 reader.onload = async (event) => {
-                    let importedDevices;
+                    let importedDevices = [];
                     try {
-                        importedDevices = JSON.parse(event.target.result);
-                        if (!Array.isArray(importedDevices)) {
-                            throw new Error("Import file is not a valid device array.");
-                        }
-                        if (importedDevices.length > 0) {
-                            const item = importedDevices[0];
-                            if (!item.label || !item.colocation || !item.type || !item.ip) {
-                                throw new Error("Imported device objects are missing required fields (label, colocation, type, ip).");
+                        const rawData = JSON.parse(event.target.result);
+
+                        if (Array.isArray(rawData)) {
+                            // --- Format 1: Flat Array (Old Format) ---
+                            console.log("Importing old flat-array format.");
+                            importedDevices = rawData;
+                            // Basic validation for old format
+                            if (importedDevices.length > 0) {
+                                const item = importedDevices[0];
+                                if (item.label === undefined || item.colocation === undefined || item.type === undefined || item.ip === undefined) {
+                                    throw new Error("Imported flat file is missing required fields (label, colocation, type, ip).");
+                                }
                             }
+                        } else if (typeof rawData === 'object' && rawData !== null) {
+                            // --- Format 2: Grouped Object (New Format) ---
+                            console.log("Importing new grouped-object format.");
+                            importedDevices = []; // Reset and build
+                            for (const colocation in rawData) {
+                                if (Object.hasOwnProperty.call(rawData, colocation)) {
+                                    const devicesInGroup = rawData[colocation];
+                                    if (!Array.isArray(devicesInGroup)) {
+                                        throw new Error(`Invalid format: key "${colocation}" in grouped data is not an array.`);
+                                    }
+                                    
+                                    devicesInGroup.forEach((device, index) => {
+                                        // Basic validation for new format
+                                        if (device.label === undefined || device.type === undefined || device.ip === undefined) {
+                                            throw new Error(`Device at index ${index} in group "${colocation}" is missing required fields (label, type, ip).`);
+                                        }
+                                        // Re-construct the full device object
+                                        importedDevices.push({
+                                            ...device,
+                                            colocation: colocation // Add the colocation back in
+                                        });
+                                    });
+                                }
+                            }
+                        } else {
+                            throw new Error("Import file is not a valid device array or grouped device object.");
                         }
+
                     } catch (error) {
                         console.error("Import error:", error);
                         showAlert(`Failed to read import file. Error: ${error.message}`, "Import Error");
