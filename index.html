@@ -33,12 +33,25 @@
             opacity: 0.2;
             transition: opacity 0.2s;
         }
-        .sortable-header.asc .sort-icon.up {
-            opacity: 1;
-        }
+        .sortable-header.asc .sort-icon.up,
         .sortable-header.desc .sort-icon.down {
             opacity: 1;
         }
+        /* Style for drag handle */
+        .drag-handle {
+            cursor: move; /* Use 'move' cursor for better affordance */
+            color: #6b7280; /* text-gray-500 */
+        }
+        /* Style for the row being dragged */
+        tr.dragging {
+            opacity: 0.5;
+            background-color: #374151; /* bg-gray-700 */
+        }
+        /* Style for the drop target indicator */
+        tr.drag-over {
+            border-bottom: 2px solid #3b82f6; /* blue-500 */
+        }
+        
         /* Custom modal backdrop */
         .modal-backdrop {
             background-color: rgba(0, 0, 0, 0.75);
@@ -127,6 +140,7 @@
             <table class="w-full text-left table-auto">
                 <thead class="bg-gray-700">
                     <tr>
+                        <th class="p-4 w-12"><i data-feather="move" class="w-5 h-5 text-gray-500"></i></th>
                         <th class="p-4 sortable-header" data-sort="label">Label <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
                         <th class="p-4 sortable-header" data-sort="mac">MAC Address <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
                         <th class="p-4 sortable-header" data-sort="colocation">Colocation <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
@@ -138,7 +152,7 @@
                 <tbody id="device-table-body" class="divide-y divide-gray-700">
                     <!-- Rows will be injected here by JavaScript -->
                     <tr id="no-devices-row" class="hidden">
-                        <td colspan="6" class="p-6 text-center text-gray-400">No devices found.</td>
+                        <td colspan="7" class="p-6 text-center text-gray-400">No devices found.</td>
                     </tr>
                 </tbody>
             </table>
@@ -241,16 +255,16 @@
             // --- GLOBAL STATE & CONSTANTS ---
             
             const STORAGE_KEY = 'networkDevices';
-            const IP_FIRST_OCTET = '10';
-            const EXCLUDED_OCTETS = [1, 37, 69]; // <-- Added your exclusion list here
+            const IP_FIRST_OCTET = '10|100';
+            const EXCLUDED_OCTETS = [1, 37, 69]; // <-- ADDED: List of reserved last octets
 
             // App state
             let allDevices = []; // Full list from localStorage
             let filteredDevices = []; // List after search/sort
-            let currentSort = { column: 'label', direction: 'asc' };
+            let currentSort = { column: 'custom', direction: 'asc' }; // Start with custom order
             let currentSearch = '';
             let isEditing = false;
-            
+            let draggedRow = null;
             // IP Generation Maps
             const colocationIPMap = {
                 "OPOLLO.ONE": "64",
@@ -418,10 +432,6 @@
 
                 // 2. Create a Set of all used last octets for fast lookup
                 const usedOctets = new Set();
-                
-                // Add user-defined excluded octets
-                EXCLUDED_OCTETS.forEach(octet => usedOctets.add(octet));
-                
                 let maxOctet4 = 0;
                 subnetDevices.forEach(device => {
                     try {
@@ -445,7 +455,7 @@
                     if (octet4 > 255) {
                         break; // Move to next strategy
                     }
-                    if (!usedOctets.has(octet4)) {
+                    if (!usedOctets.has(octet4) && !EXCLUDED_OCTETS.includes(octet4)) { // <-- UPDATED
                         return `${baseIP}.${octet4}`;
                     }
                 }
@@ -455,19 +465,19 @@
                     if (octet4 % 8 === 0) {
                         continue; // Already checked by strategy 1
                     }
-                    if (!usedOctets.has(octet4)) {
+                    if (!usedOctets.has(octet4) && !EXCLUDED_OCTETS.includes(octet4)) { // <-- UPDATED
                         return `${baseIP}.${octet4}`;
                     }
                 }
 
                 // 5. Strategy 3: Find first available odd number
                 for (let octet4 = 1; octet4 <= 255; octet4 += 2) {
-                    if (!usedOctets.has(octet4)) {
+                    if (!usedOctets.has(octet4) && !EXCLUDED_OCTETS.includes(octet4)) { // <-- UPDATED
                         return `${baseIP}.${octet4}`;
                     }
                 }
                 
-                // 6. Fallback: Subnet is full (all 1-255 are used)
+                // 6. Fallback: Subnet is full (all 1-255 are used or excluded)
                 // Return the next sequential number.
                 return `${baseIP}.${maxOctet4 + 1}`;
             }
@@ -501,22 +511,26 @@
                 });
 
                 // 2. Sort
-                filteredDevices.sort((a, b) => {
-                    let valA = a[currentSort.column] || '';
-                    let valB = b[currentSort.column] || '';
+                if (currentSort.column !== 'custom') { // Only sort if NOT on custom order
+                    filteredDevices.sort((a, b) => {
+                        let valA = a[currentSort.column] || '';
+                        let valB = b[currentSort.column] || '';
 
-                    if (typeof valA === 'string') valA = valA.toLowerCase();
-                    if (typeof valB === 'string') valB = valB.toLowerCase();
-                    
-                    if (currentSort.column === 'ip') {
-                        valA = valA.split('.').map(num => parseInt(num, 10)).reduce((acc, val, i) => acc + val * Math.pow(256, 3 - i), 0);
-                        valB = valB.split('.').map(num => parseInt(num, 10)).reduce((acc, val, i) => acc + val * Math.pow(256, 3 - i), 0);
-                    }
+                        if (typeof valA === 'string') valA = valA.toLowerCase();
+                        if (typeof valB === 'string') valB = valB.toLowerCase();
+                        
+                        if (currentSort.column === 'ip') {
+                            valA = valA.split('.').map(num => parseInt(num, 10)).reduce((acc, val, i) => acc + val * Math.pow(256, 3 - i), 0);
+                            valB = valB.split('.').map(num => parseInt(num, 10)).reduce((acc, val, i) => acc + val * Math.pow(256, 3 - i), 0);
+                        }
 
-                    if (valA < valB) return currentSort.direction === 'asc' ? -1 : 1;
-                    if (valA > valB) return currentSort.direction === 'asc' ? 1 : -1;
-                    return 0;
-                });
+                        if (valA < valB) return currentSort.direction === 'asc' ? -1 : 1;
+                        if (valA > valB) return currentSort.direction === 'asc' ? 1 : -1;
+                        return 0;
+                    });
+                }
+                // If currentSort.column is 'custom', we don't sort.
+                // We just use the order from the filtered `allDevices` array.
 
                 // 3. Render
                 tableBody.innerHTML = ''; // Clear existing rows
@@ -528,7 +542,12 @@
                     filteredDevices.forEach(device => {
                         const row = document.createElement('tr');
                         row.className = 'hover:bg-gray-700 transition duration-150';
+                        row.setAttribute('draggable', 'true'); // Make row draggable
+                        row.setAttribute('data-id', device.id); // Set ID for drag/drop
                         row.innerHTML = `
+                            <td class="p-4 text-center">
+                                <i data-feather="menu" class="drag-handle inline-block w-5 h-5"></i>
+                            </td>
                             <td class="p-4">${device.label}</td>
                             <td class="p-4 font-mono text-sm">${device.mac || 'N/A'}</td>
                             <td class="p-4">${device.colocation}</td>
@@ -557,7 +576,13 @@
 
             function handleSort(column) {
                 if (currentSort.column === column) {
-                    currentSort.direction = currentSort.direction === 'asc' ? 'desc' : 'asc';
+                    // Cycle through asc, desc, custom
+                    if (currentSort.direction === 'asc') {
+                        currentSort.direction = 'desc';
+                    } else {
+                        currentSort.column = 'custom'; // Third click resets to custom order
+                        currentSort.direction = 'asc';
+                    }
                 } else {
                     currentSort.column = column;
                     currentSort.direction = 'asc';
@@ -565,7 +590,7 @@
 
                 document.querySelectorAll('.sortable-header').forEach(header => {
                     header.classList.remove('asc', 'desc');
-                    if (header.dataset.sort === column) {
+                    if (header.dataset.sort === currentSort.column) {
                         header.classList.add(currentSort.direction);
                     }
                 });
@@ -752,6 +777,92 @@
                 copyToClipboard(ip);
             }
 
+            // --- DRAG & DROP REORDERING ---
+
+            function handleDragStart(e) {
+                draggedRow = e.target;
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', draggedRow.dataset.id);
+                // Use a timeout to allow the browser to render the drag image
+                setTimeout(() => {
+                    draggedRow.classList.add('dragging');
+                }, 0);
+            }
+
+            function handleDragOver(e) {
+                e.preventDefault();
+                e.dataTransfer.dropEffect = 'move';
+                
+                const targetRow = e.target.closest('tr');
+                if (targetRow && targetRow !== draggedRow) {
+                    // Remove from all others
+                    document.querySelectorAll('#device-table-body tr').forEach(row => {
+                        row.classList.remove('drag-over');
+                    });
+                    targetRow.classList.add('drag-over');
+                }
+            }
+
+            function handleDragLeave(e) {
+                const targetRow = e.target.closest('tr');
+                if (targetRow) {
+                    targetRow.classList.remove('drag-over');
+                }
+            }
+            
+            function handleDrop(e) {
+                e.preventDefault();
+                
+                const targetRow = e.target.closest('tr');
+                if (!targetRow || !draggedRow || targetRow === draggedRow) {
+                    cleanupDrag();
+                    return;
+                }
+                
+                const draggedId = draggedRow.dataset.id;
+                const targetId = targetRow.dataset.id;
+                
+                // Find indices in the master allDevices array
+                const draggedIndex = allDevices.findIndex(d => d.id === draggedId);
+                const targetIndex = allDevices.findIndex(d => d.id === targetId);
+                
+                if (draggedIndex === -1 || targetIndex === -1) {
+                    cleanupDrag();
+                    return;
+                }
+
+                // Re-order the master array
+                const [draggedDevice] = allDevices.splice(draggedIndex, 1);
+                allDevices.splice(targetIndex, 0, draggedDevice);
+                
+                // Set sort mode to custom
+                currentSort.column = 'custom';
+                currentSort.direction = 'asc';
+                document.querySelectorAll('.sortable-header').forEach(header => {
+                    header.classList.remove('asc', 'desc');
+                });
+                
+                // Save and re-render
+                saveDevices();
+                renderTable(); // Will now render in the new custom order
+                
+                cleanupDrag();
+            }
+
+            function handleDragEnd() {
+                cleanupDrag();
+            }
+
+            function cleanupDrag() {
+                if (draggedRow) {
+                    draggedRow.classList.remove('dragging');
+                }
+                document.querySelectorAll('#device-table-body tr').forEach(row => {
+                    row.classList.remove('drag-over');
+                });
+                draggedRow = null;
+            }
+
             // --- IMPORT / EXPORT ---
             
             function handleExport() {
@@ -855,12 +966,19 @@
                 // Add click listener for IP copy
                 tableBody.addEventListener('click', handleIPClick);
                 
+                // Add drag/drop listeners for reordering
+                tableBody.addEventListener('dragstart', handleDragStart);
+                tableBody.addEventListener('dragover', handleDragOver);
+                tableBody.addEventListener('dragleave', handleDragLeave);
+                tableBody.addEventListener('drop', handleDrop);
+                tableBody.addEventListener('dragend', handleDragEnd);
+                
                 $('#export-json-btn').addEventListener('click', handleExport);
                 $('#import-json').addEventListener('change', handleImport);
 
                 // Load data and render
                 loadDevices();
-                handleSort(currentSort.column); // Set initial sort UI
+                // handleSort(currentSort.column); // No longer need this, default is custom
                 renderTable(); // Initial render
                 
                 tableContainer.classList.remove('hidden'); // Show table
