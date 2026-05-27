@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <html lang="en" class="h-full">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta charset="UTF-8"> <!-- Corrected charset -->
+    <meta name="viewport" content="width=device-width, initial-scale-1.0">
     <title>Network Device Catalog</title>
     <!-- 1. Load Tailwind CSS -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
@@ -28,16 +28,16 @@
         .sortable-header:hover {
             background-color: #374151; /* bg-gray-700 */
         }
-        .sortable-header .sort-icon {
-            opacity: 0.3;
-            transition: opacity 0.2s, transform 0.2s;
+        .sort-icon {
+            display: inline-block;
+            opacity: 0.2;
+            transition: opacity 0.2s;
         }
         .sortable-header.asc .sort-icon.up {
             opacity: 1;
         }
         .sortable-header.desc .sort-icon.down {
             opacity: 1;
-            transform: rotate(180deg);
         }
         /* Custom modal backdrop */
         .modal-backdrop {
@@ -66,27 +66,19 @@
             display: none; /* Chrome, Safari, and Opera */
         }
         
-        /* Inline Editable Styles */
-        .editable {
-            min-height: 2rem; /* Give space to click */
-            padding: 0.25rem 0.5rem; /* p-1 px-2 */
-            border-radius: 0.375rem; /* rounded-md */
+        /* IP Click-to-Copy Style */
+        .ip-cell {
+            cursor: pointer;
+            transition: color 0.2s;
+            border-radius: 0.375rem;
+            padding: 0.25rem 0.5rem;
+            margin: -0.25rem -0.5rem; /* Offset padding to align text */
             border: 1px dashed transparent;
-            transition: all 0.2s;
         }
-        .editable:hover {
-            border-color: #4b5563; /* border-gray-600 */
+        .ip-cell:hover {
+            color: #60a5fa; /* text-blue-400 */
             background-color: #374151; /* bg-gray-700 */
-        }
-        .editable-input {
-            width: 100%;
-            background-color: #1f2937; /* bg-gray-800 */
-            color: white;
-            border: 1px solid #3b82f6; /* border-blue-500 */
-            border-radius: 0.375rem; /* rounded-md */
-            padding: 0.25rem 0.5rem; /* p-1 px-2 */
-            outline: none;
-            box-sizing: border-box; /* Ensure padding doesn't break layout */
+            border-color: #4b5563; /* border-gray-600 */
         }
     </style>
 </head>
@@ -135,11 +127,11 @@
             <table class="w-full text-left table-auto">
                 <thead class="bg-gray-700">
                     <tr>
-                        <th class="p-4 sortable-header" data-sort="label">Label</th>
-                        <th class="p-4 sortable-header" data-sort="mac">MAC Address</th>
-                        <th class="p-4 sortable-header" data-sort="colocation">Colocation</th>
-                        <th class="p-4 sortable-header" data-sort="type">Device Type</th>
-                        <th class="p-4 sortable-header" data-sort="ip">IPv4 Address</th>
+                        <th class="p-4 sortable-header" data-sort="label">Label <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
+                        <th class="p-4 sortable-header" data-sort="mac">MAC Address <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
+                        <th class="p-4 sortable-header" data-sort="colocation">Colocation <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
+                        <th class="p-4 sortable-header" data-sort="type">Device Type <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
+                        <th class="p-4 sortable-header" data-sort="ip">IPv4 Address <span class="sort-icon up">▲</span><span class="sort-icon down">▼</span></th>
                         <th class="p-4">Actions</th>
                     </tr>
                 </thead>
@@ -198,12 +190,19 @@
                             <option value="IoT">IoT</option>
                         </select>
                     </div>
+
+                    <!-- IP Input for EDITING -->
+                    <div id="ip-input-container" class="hidden">
+                        <label for="ip" class="block text-sm font-medium text-gray-300 mb-1">IPv4 Address</label>
+                        <input type="text" id="ip" class="w-full bg-gray-700 text-white border border-gray-600 rounded-lg py-2 px-3 focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <p class="text-xs text-gray-500 mt-1">The first 3 parts must match Colocation/Type. You can set the last part (0-255).</p>
+                    </div>
                     
-                    <!-- Generated IP Display -->
+                    <!-- Generated IP Display for ADDING -->
                     <div id="ip-preview-container" class="hidden">
                         <span class="block text-sm font-medium text-gray-300 mb-1">Generated IP Address</span>
                         <div class="w-full bg-gray-900 text-green-400 font-mono rounded-lg py-2 px-3 border border-gray-600">
-                            <span id="generated-ip">10.x.x.x</span>
+                            <span id="generated-ip">---.x.x.x</span>
                         </div>
                         <p class="text-xs text-gray-500 mt-1">This IP is automatically generated based on colocation, type, and availability.</p>
                     </div>
@@ -242,6 +241,7 @@
             // --- GLOBAL STATE & CONSTANTS ---
             
             const STORAGE_KEY = 'networkDevices';
+            const IP_FIRST_OCTET = '100';
 
             // App state
             let allDevices = []; // Full list from localStorage
@@ -281,6 +281,8 @@
             const macInput = $('#mac');
             const colocationSelect = $('#colocation');
             const typeSelect = $('#type');
+            const ipInputContainer = $('#ip-input-container');
+            const ipInput = $('#ip');
             const ipPreviewContainer = $('#ip-preview-container');
             const generatedIPSpan = $('#generated-ip');
             const saveBtn = $('#save-btn');
@@ -341,6 +343,28 @@
                 alertModal.classList.add('hidden');
                 alertModal.classList.remove('flex');
             });
+            
+            /**
+             * Copies text to the clipboard.
+             * Uses document.execCommand for iFrame compatibility.
+             */
+            function copyToClipboard(text) {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                ta.style.position = 'fixed';
+                ta.style.left = '-9999px';
+                ta.style.top = '0';
+                document.body.appendChild(ta);
+                ta.select();
+                try {
+                    document.execCommand('copy');
+                    showAlert(`Copied "${text}" to clipboard!`, "Copied!");
+                } catch (err) {
+                    console.error('Failed to copy text: ', err);
+                    showAlert("Failed to copy IP. See console for details.", "Copy Error");
+                }
+                document.body.removeChild(ta);
+            }
 
             // --- LOCALSTORAGE ---
 
@@ -403,16 +427,15 @@
                 });
 
                 const nextOctet4 = maxOctet4 + 1;
-                return `10.${octet2}.${octet3}.${nextOctet4}`;
+                return `${IP_FIRST_OCTET}.${octet2}.${octet3}.${nextOctet4}`;
             }
             
             function updateIPPreview() {
                 const colocation = colocationSelect.value;
                 const type = typeSelect.value;
-                const deviceId = deviceIdInput.value; 
                 
                 if (colocation && type) {
-                    const ip = generateIP(colocation, type, isEditing ? deviceId : null);
+                    const ip = generateIP(colocation, type, null); // Always generate for new
                     generatedIPSpan.textContent = ip;
                     ipPreviewContainer.classList.remove('hidden');
                 } else {
@@ -464,11 +487,13 @@
                         const row = document.createElement('tr');
                         row.className = 'hover:bg-gray-700 transition duration-150';
                         row.innerHTML = `
-                            <td class="p-2"><div class="editable" data-id="${device.id}" data-field="label" title="Double-click to edit">${device.label}</div></td>
-                            <td class="p-2 font-mono text-sm"><div class="editable" data-id="${device.id}" data-field="mac" title="Double-click to edit">${device.mac || 'N/A'}</div></td>
+                            <td class="p-4">${device.label}</td>
+                            <td class="p-4 font-mono text-sm">${device.mac || 'N/A'}</td>
                             <td class="p-4">${device.colocation}</td>
                             <td class="p-4">${device.type}</td>
-                            <td class="p-2 font-mono text-sm"><div class="editable" data-id="${device.id}" data-field="ip" title="Double-click to edit">${device.ip}</div></td>
+                            <td class="p-2 font-mono text-sm">
+                                <div class="ip-cell" data-ip="${device.ip}" title="Click to copy">${device.ip}</div>
+                            </td>
                             <td class="p-4">
                                 <button class="edit-btn p-1 text-blue-400 hover:text-blue-300" data-id="${device.id}" title="Edit in modal">
                                     <i data-feather="edit-2" class="w-5 h-5"></i>
@@ -515,7 +540,16 @@
                 colocationSelect.disabled = false;
                 typeSelect.disabled = false;
                 
-                ipPreviewContainer.classList.add('hidden');
+                ipInput.required = false; // Not required when adding
+                ipInputContainer.classList.add('hidden'); // Hide IP input
+                ipPreviewContainer.classList.remove('hidden'); // Show IP preview area
+                generatedIPSpan.textContent = `${IP_FIRST_OCTET}.x.x.x`; // Set placeholder
+                updateIPPreview(); // Calculate initial preview
+                
+                // Add listeners for IP preview
+                colocationSelect.addEventListener('change', updateIPPreview);
+                typeSelect.addEventListener('change', updateIPPreview);
+
                 modal.classList.remove('hidden');
                 modal.classList.add('flex');
                 labelInput.focus();
@@ -529,18 +563,21 @@
                 modalTitle.textContent = 'Edit Device';
                 saveBtn.textContent = 'Update Device';
 
+                // Populate form
                 deviceIdInput.value = device.id;
                 labelInput.value = device.label;
                 macInput.value = device.mac;
                 colocationSelect.value = device.colocation;
                 typeSelect.value = device.type;
+                ipInput.value = device.ip;
                 
-                // When editing via modal, lock colocation/type to prevent IP regeneration
-                colocationSelect.disabled = true;
-                typeSelect.disabled = true;
-
-                generatedIPSpan.textContent = device.ip;
-                ipPreviewContainer.classList.remove('hidden');
+                // Enable fields
+                colocationSelect.disabled = false;
+                typeSelect.disabled = false;
+                
+                ipInput.required = true; // Required when editing
+                ipInputContainer.classList.remove('hidden'); // Show IP input
+                ipPreviewContainer.classList.add('hidden'); // Hide IP preview
                 
                 modal.classList.remove('hidden');
                 modal.classList.add('flex');
@@ -548,6 +585,10 @@
             }
             
             function closeModal() {
+                // Remove listeners to prevent memory leaks
+                colocationSelect.removeEventListener('change', updateIPPreview);
+                typeSelect.removeEventListener('change', updateIPPreview);
+                
                 modal.classList.add('hidden');
                 modal.classList.remove('flex');
             }
@@ -575,15 +616,50 @@
                 
                 try {
                     if (isEditing) {
-                        // Update existing device
+                        // --- EDIT LOGIC ---
+                        deviceData.ip = ipInput.value.trim();
+                        let finalIP = deviceData.ip;
+                        
+                        // 1. Get required IP base from new config
+                        const requiredBaseIP = `${IP_FIRST_OCTET}.${colocationIPMap[deviceData.colocation]}.${typeIPMap[deviceData.type]}`;
+                        
+                        // 2. Parse IP from form
+                        const parts = deviceData.ip.split('.');
+                        const baseFromForm = parts.slice(0, 3).join('.');
+                        const lastOctet = parseInt(parts[3], 10);
+                        
+                        // 3. Validity Check
+                        if (parts.length !== 4 || isNaN(lastOctet) || lastOctet < 0 || lastOctet > 255) {
+                            showAlert(`Invalid IP format: "${deviceData.ip}". Reverting to old IP and re-generating.`, "Validation Error");
+                            // Use old IP as base for regeneration check
+                            const oldDevice = allDevices.find(d => d.id === deviceData.id);
+                            finalIP = oldDevice.ip;
+                        }
+
+                        // 4. Consistency Check
+                        if (baseFromForm !== requiredBaseIP) {
+                            showAlert(`IP ${finalIP} does not match new Colocation/Type. Generating a new IP for ${requiredBaseIP}.X`, "IP Mismatch");
+                            finalIP = generateIP(deviceData.colocation, deviceData.type, deviceData.id);
+                        }
+
+                        // 5. Conflict Check
+                        const conflictingDevice = allDevices.find(d => d.ip === finalIP && d.id !== deviceData.id);
+                        if (conflictingDevice) {
+                            showAlert(`IP ${finalIP} is already in use by "${conflictingDevice.label}". Generating a new available IP.`, "IP Conflict");
+                            finalIP = generateIP(deviceData.colocation, deviceData.type, deviceData.id);
+                        }
+                        
+                        // 6. Save the device
                         const index = allDevices.findIndex(d => d.id === deviceData.id);
                         if (index > -1) {
-                            // Only update fields allowed by modal edit
-                            allDevices[index].label = deviceData.label;
-                            allDevices[index].mac = deviceData.mac;
+                            allDevices[index] = {
+                                ...deviceData,
+                                ip: finalIP // Use the validated/generated IP
+                            };
                         }
+
                     } else {
-                        // Add new device
+                        // --- ADD NEW LOGIC ---
                         deviceData.id = crypto.randomUUID();
                         deviceData.ip = generateIP(deviceData.colocation, deviceData.type);
                         allDevices.push(deviceData);
@@ -624,76 +700,14 @@
                 }
             }
 
-            // --- INLINE EDITING ---
+            // --- CLICK TO COPY ---
 
-            function handleCellDoubleClick(e) {
-                const cellDiv = e.target.closest('.editable');
-                if (!cellDiv) return;
-
-                // Prevent editing colocation/type
-                const field = cellDiv.dataset.field;
-                if (!field || field === 'colocation' || field === 'type') return;
-
-                // Prevent re-triggering if already editing
-                if (cellDiv.querySelector('.editable-input')) return;
-
-                const id = cellDiv.dataset.id;
-                const device = allDevices.find(d => d.id === id);
-                if (!device) return;
-
-                const oldValue = device[field] || (field === 'mac' ? 'N/A' : '');
-                cellDiv.innerHTML = `<input type="text" class="editable-input" value="${oldValue === 'N/A' ? '' : oldValue}">`;
+            function handleIPClick(e) {
+                const cell = e.target.closest('.ip-cell');
+                if (!cell) return;
                 
-                const input = cellDiv.querySelector('input');
-                input.focus();
-                input.select();
-
-                const commitChange = async () => {
-                    let newValue = input.value.trim();
-                    let isValid = true;
-                    
-                    if (field === 'ip') {
-                        const baseIP = `10.${colocationIPMap[device.colocation]}.${typeIPMap[device.type]}`;
-                        const newParts = newValue.split('.');
-                        const newBaseIP = newParts.slice(0, 3).join('.');
-                        const newLastOctet = parseInt(newParts[3], 10);
-
-                        if (newParts.length !== 4 || newBaseIP !== baseIP || isNaN(newLastOctet) || newLastOctet < 0 || newLastOctet > 255) {
-                            isValid = false;
-                            showAlert(
-                                `Invalid IP. Must match format ${baseIP}.X (where X is 0-255). Reverting.`, 
-                                "Validation Error"
-                            );
-                            newValue = oldValue; // Revert
-                        }
-                    } else if (field === 'label' && newValue === '') {
-                        isValid = false;
-                        showAlert("Label cannot be empty. Reverting.", "Validation Error");
-                        newValue = oldValue; // Revert
-                    } else if (field === 'mac' && newValue === '') {
-                        newValue = 'N/A'; // Allow empty MAC, set to N/A
-                    }
-
-                    // Update state
-                    if (isValid) {
-                        device[field] = newValue;
-                        saveDevices();
-                    }
-                    
-                    // Update UI (renderTable handles this)
-                    renderTable(); // Re-render to remove input and apply sort/filter
-                };
-
-                input.addEventListener('blur', commitChange);
-                input.addEventListener('keydown', (e) => {
-                    if (e.key === 'Enter') {
-                        e.preventDefault();
-                        input.blur();
-                    } else if (e.key === 'Escape') {
-                        cellDiv.innerHTML = oldValue; // Just revert visually, then blur
-                        input.blur();
-                    }
-                });
+                const ip = cell.dataset.ip;
+                copyToClipboard(ip);
             }
 
             // --- IMPORT / EXPORT ---
@@ -788,9 +802,6 @@
                 $('#cancel-btn').addEventListener('click', closeModal);
                 deviceForm.addEventListener('submit', handleSaveDevice);
                 
-                colocationSelect.addEventListener('change', updateIPPreview);
-                typeSelect.addEventListener('change', updateIPPreview);
-                
                 searchInput.addEventListener('input', (e) => {
                     currentSearch = e.target.value;
                     renderTable();
@@ -799,8 +810,8 @@
                     header.addEventListener('click', () => handleSort(header.dataset.sort));
                 });
                 
-                // Add dblclick listener for inline editing
-                tableBody.addEventListener('dblclick', handleCellDoubleClick);
+                // Add click listener for IP copy
+                tableBody.addEventListener('click', handleIPClick);
                 
                 $('#export-json-btn').addEventListener('click', handleExport);
                 $('#import-json').addEventListener('change', handleImport);
@@ -821,4 +832,6 @@
     </script>
 </body>
 </html>
+
+
 
