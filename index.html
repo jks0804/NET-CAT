@@ -241,7 +241,8 @@
             // --- GLOBAL STATE & CONSTANTS ---
             
             const STORAGE_KEY = 'networkDevices';
-            const IP_FIRST_OCTET = '100';
+            const IP_FIRST_OCTET = '10';
+            const EXCLUDED_OCTETS = [1, 37, 69]; // <-- Added your exclusion list here
 
             // App state
             let allDevices = []; // Full list from localStorage
@@ -408,26 +409,67 @@
                     return "Invalid selection";
                 }
 
+                // 1. Get all devices in the same subnet, excluding the one we're editing (if any)
                 const subnetDevices = allDevices.filter(device => 
                     device.colocation === colocation && 
                     device.type === type &&
                     device.id !== excludeDeviceId
                 );
 
+                // 2. Create a Set of all used last octets for fast lookup
+                const usedOctets = new Set();
+                
+                // Add user-defined excluded octets
+                EXCLUDED_OCTETS.forEach(octet => usedOctets.add(octet));
+                
                 let maxOctet4 = 0;
                 subnetDevices.forEach(device => {
                     try {
                         const octet4 = parseInt(device.ip.split('.')[3], 10);
-                        if (octet4 > maxOctet4) {
-                            maxOctet4 = octet4;
+                        if (!isNaN(octet4) && octet4 >= 1 && octet4 <= 255) {
+                            usedOctets.add(octet4);
+                            if (octet4 > maxOctet4) {
+                                maxOctet4 = octet4;
+                            }
                         }
                     } catch (e) {
                         console.error("Error parsing IP:", device.ip, e);
                     }
                 });
+                
+                const baseIP = `${IP_FIRST_OCTET}.${octet2}.${octet3}`;
 
-                const nextOctet4 = maxOctet4 + 1;
-                return `${IP_FIRST_OCTET}.${octet2}.${octet3}.${nextOctet4}`;
+                // 3. Strategy 1: Find first available increment of 8
+                for (let n = 1; ; n++) {
+                    const octet4 = n * 8;
+                    if (octet4 > 255) {
+                        break; // Move to next strategy
+                    }
+                    if (!usedOctets.has(octet4)) {
+                        return `${baseIP}.${octet4}`;
+                    }
+                }
+
+                // 4. Strategy 2: Find first available even number (that's not a multiple of 8)
+                for (let octet4 = 2; octet4 <= 254; octet4 += 2) {
+                    if (octet4 % 8 === 0) {
+                        continue; // Already checked by strategy 1
+                    }
+                    if (!usedOctets.has(octet4)) {
+                        return `${baseIP}.${octet4}`;
+                    }
+                }
+
+                // 5. Strategy 3: Find first available odd number
+                for (let octet4 = 1; octet4 <= 255; octet4 += 2) {
+                    if (!usedOctets.has(octet4)) {
+                        return `${baseIP}.${octet4}`;
+                    }
+                }
+                
+                // 6. Fallback: Subnet is full (all 1-255 are used)
+                // Return the next sequential number.
+                return `${baseIP}.${maxOctet4 + 1}`;
             }
             
             function updateIPPreview() {
@@ -832,6 +874,3 @@
     </script>
 </body>
 </html>
-
-
-
